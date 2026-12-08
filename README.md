@@ -109,9 +109,14 @@ Las pruebas crean y borran bases de datos temporales.
 | GET/PUT | `/invoicing/settings` (datos fiscales del emisor, series, clave SAT e IVA por omisión) | GET Recepción y Dirección; PUT Dirección |
 | GET | `/patients/:id/invoicing` (datos fiscales, facturas y pagos facturables del paciente) | Recepción y Dirección |
 | POST | `/patients/:id/tax-profiles`, `/tax-profiles/:id/archive` | Recepción y Dirección |
-| POST | `/payments/:id/invoice` (timbra la factura de un pago ya aplicado a cargos; PUE) | Recepción y Dirección |
+| POST | `/payments/:id/invoice` (prepara la solicitud —modo portal— o timbra —modo PAC— la factura de un pago ya aplicado a cargos; PUE) | Recepción y Dirección |
 | GET | `/invoices?from&to` | Recepción y Dirección |
-| GET/POST | `/invoices/global?year&month` (vista previa y timbrado de la factura global del mes) | Dirección |
-| POST | `/invoices/:id/cancel` (motivo 02 o 03), `/invoices/:id/replace` (sustitución, motivo 01), `/invoices/:id/refresh`, `/invoices/:id/email` | Recepción y Dirección (la global, solo Dirección) |
+| GET/POST | `/invoices/global?year&month` (vista previa con plazo del SAT, y solicitud o timbrado de la factura global del mes) | Recepción y Dirección |
+| GET | `/invoices/pending-work` (global pendiente y su plazo, solicitudes por emitir, globales por sustituir, sustituidas por cancelar) | Recepción y Dirección |
+| GET | `/invoices/:id` (todo lo que se captura en el portal del SAT) | Recepción y Dirección |
+| POST | `/invoices/:id/register` (sube el XML —y PDF opcional— que entregó el SAT; se compara con la solicitud), `/invoices/:id/discard` | Recepción y Dirección |
+| POST | `/invoices/:id/cancel` (motivo 02 o 03; en modo portal registra lo hecho en el SAT), `/invoices/:id/replace` (sustitución 04; también la global), `/invoices/:id/refresh`, `/invoices/:id/email` | Recepción y Dirección |
 | GET | `/invoices/:id/pdf`, `/invoices/:id/xml` | Recepción y Dirección |
 | GET | `/reports/dashboard?month=AAAA-MM` (tableros: cobrado, cartera, facturado, citas, inasistencia, por profesional; solo cifras agregadas) | Dirección |
+| GET/POST/DELETE | `/fees/rates` (porcentaje de honorarios por profesional, con fecha de inicio), PUT `/fees/settings` (¿cuentan las inasistencias?) | Dirección |
+| GET | `/fees/report?month=AAAA-MM[&userId]`, `/fees/report.csv` (honorarios del mes) | Dirección (todos) y cada profesional (solo lo suyo) |

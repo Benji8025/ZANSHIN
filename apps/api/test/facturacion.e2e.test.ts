@@ -1,4 +1,5 @@
-// Fase 5d: facturación CFDI 4.0 (modo simulado: nada sale a internet ni tiene validez fiscal).
+// Fase 5d: facturación CFDI 4.0 en modo PAC (driver simulado: nada sale a internet ni tiene validez fiscal).
+// El modo portal del SAT (el de uso normal) se prueba en facturacion-portal.e2e.test.ts.
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Client, startTestApp } from './harness';
@@ -37,7 +38,7 @@ const invoicing = async () => (await rec.req('GET', `/patients/${id.p}/invoicing
 const lastMonth = (() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return { year: d.getFullYear(), month: d.getMonth() + 1 }; })();
 
 beforeAll(async () => {
-  t = await startTestApp('clinica_facturacion_e2e');
+  t = await startTestApp('clinica_facturacion_e2e', { INVOICE_MODE: 'pac' });
   outbox = t.app.get(MessagingService).outbox;
   ({ client: rec } = await t.createUser({ email: 'rec@c.mx', fullName: 'Rocío Recepción', roles: ['RECEPCION'] }));
   ({ id: id.ana, client: ana } = await t.createUser({ email: 'ana@c.mx', fullName: 'Ana López', roles: ['PSICOLOGIA'],
@@ -184,7 +185,7 @@ describe('factura a nombre del paciente', () => {
 });
 
 describe('factura global', () => {
-  it('Dirección factura al cierre del mes los pagos que nadie pidió facturar', async () => {
+  it('al cierre del mes se factura lo que nadie pidió facturar; Recepción también puede', async () => {
     // Pagos del mes pasado (la prueba los inserta con fecha atrás).
     await owner((c) => c.query(
       `INSERT INTO payments (clinic_id, patient_id, folio, amount, method, received_by, received_at)
@@ -192,8 +193,8 @@ describe('factura global', () => {
          FROM patients p, users u, (VALUES ('REC-T-1', 580, 'TARJETA_DEBITO'), ('REC-T-2', 300, 'EFECTIVO_NO')) AS f(folio, amount, method)
         WHERE p.id = $1 AND u.email = 'rec@c.mx' AND f.method <> 'EFECTIVO_NO'`, [id.p]));
     const q = `/invoices/global?year=${lastMonth.year}&month=${lastMonth.month}`;
-    expect((await rec.req('GET', q)).status).toBe(403);
-    const pv = await t.director.req('GET', q);
+    expect((await ana.req('GET', q)).status).toBe(403);
+    const pv = await rec.req('GET', q);
     expect(pv.status, JSON.stringify(pv.body)).toBe(200);
     expect(pv.body).toMatchObject({ closed: true, existing: null, total: 580 });
     expect(pv.body.payments.map((x: any) => x.folio)).toEqual(['REC-T-1']);
@@ -202,8 +203,8 @@ describe('factura global', () => {
     const cur = await t.director.req('POST', '/invoices/global', { year: now.getFullYear(), month: now.getMonth() + 1 });
     expect(cur.status).toBe(409);
     expect(cur.body.message).toMatch(/mes ya terminó/);
-    expect((await rec.req('POST', '/invoices/global', lastMonth)).status).toBe(403);
-    const g = await t.director.req('POST', '/invoices/global', lastMonth);
+    expect((await ana.req('POST', '/invoices/global', lastMonth)).status).toBe(403);
+    const g = await rec.req('POST', '/invoices/global', lastMonth);
     expect(g.status, JSON.stringify(g.body)).toBe(201);
     expect(g.body).toMatchObject({ folio: `G-${new Date().getFullYear()}-00001`, total: 580, payments: 1 });
     const xml = await xmlOf(g.body.id);
@@ -211,12 +212,29 @@ describe('factura global', () => {
     expect(xml).toContain(`Periodicidad="04" Meses="${String(lastMonth.month).padStart(2, '0')}" Año="${lastMonth.year}"`);
     expect(xml).toMatch(/ClaveProdServ="01010101" NoIdentificacion="REC-T-1"[^>]*ClaveUnidad="ACT"[^>]*Descripcion="Venta"/);
     expect(xml).toContain('FormaPago="28"');
-    // ya no se repite, y ese pago ya no se factura a nombre de nadie
+    // ya no se repite
     expect((await t.director.req('POST', '/invoices/global', lastMonth)).status).toBe(409);
-    const pid = await owner((c) => c.query(`SELECT id FROM payments WHERE folio = 'REC-T-1'`).then((r) => r.rows[0].id));
-    expect((await rec.req('POST', `/payments/${pid}/invoice`, { taxProfileId: id.prof })).body.message).toMatch(/factura global G-/);
-    // Recepción no cancela la global
-    expect((await rec.req('POST', `/invoices/${g.body.id}/cancel`, { motive: '02', reason: 'Prueba de permisos' })).status).toBe(403);
     expect((await rec.req('GET', '/invoices')).body.map((x: any) => x.kind)).toContain('GLOBAL');
+    id.global = g.body.id;
+  });
+
+  it('si la global se queda sin pagos al sustituirla, se pide cancelarla', async () => {
+    // El único pago de la global se marca en una factura a nombre de alguien (lo hace la prueba directo en la base).
+    await owner(async (c) => {
+      const pid = (await c.query(`SELECT id FROM payments WHERE folio = 'REC-T-1'`)).rows[0].id;
+      const g = (await c.query(`SELECT * FROM invoices WHERE id = $1`, [id.global])).rows[0];
+      const inv = (await c.query(
+        `INSERT INTO invoices (clinic_id, kind, patient_id, tax_profile_id, series, folio, uuid, issued_at, stamped_at, seal_tail, emitter, receiver,
+            payment_form, subtotal, iva, total, xml, simulated, issued_by, status, via)
+         VALUES ($1, 'PACIENTE', $2, $3, 'A', 'T-1', gen_random_uuid(), now(), now(), 'x', $4, $5, '28', 500, 80, 580, '<x/>', true, $6, 'VIGENTE', 'PAC')
+         RETURNING id`, [g.clinic_id, id.p, id.prof, g.emitter, g.receiver, g.issued_by])).rows[0].id;
+      await c.query(`INSERT INTO invoice_items (clinic_id, invoice_id, payment_id, position, product_key, unit_key, description, quantity, unit_price,
+                       subtotal, tax, iva, total) VALUES ($1, $2, $3, 1, '85121608', 'E48', 'Sesión', 1, 500, 500, 'IVA16', 80, 580)`, [g.clinic_id, inv, pid]);
+    });
+    const l = (await rec.req('GET', '/invoices')).body.find((x: any) => x.id === id.global);
+    expect(l.needs_adjust).toBe(true);
+    const r = await rec.req('POST', `/invoices/${id.global}/replace`, {});
+    expect(r.status).toBe(409);
+    expect(r.body.message).toMatch(/cancélala/);
   });
 });

@@ -3,7 +3,7 @@ import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { InvoicingService } from './invoicing.service';
 import {
-  cancelSchema, emailSchema, issueSchema, listSchema, periodSchema, replaceSchema, settingsSchema, taxProfileSchema,
+  cancelSchema, discardSchema, emailSchema, issueSchema, listSchema, periodSchema, registerSchema, replaceSchema, settingsSchema, taxProfileSchema,
 } from './invoicing.schemas';
 import { RequirePermissions } from '../policy/policy.decorators';
 import { CurrentActor, Meta } from '../common/request-meta';
@@ -14,7 +14,9 @@ import { sendFile } from '../psychiatry/psychiatry.controller';
 const uuid = new ParseUUIDPipe();
 type In<S extends z.ZodType> = z.infer<S>;
 
-/** Facturación CFDI 4.0 (Fase 5d). Recepción y Dirección; la global y la configuración, solo Dirección. */
+export const INVOICE_REGISTER_ROUTE = '/invoices/:id/register';
+
+/** Facturación CFDI 4.0. Recepción y Dirección (también la global); la configuración, solo Dirección. */
 @Controller()
 @RequirePermissions('invoices:issue')
 export class InvoicingController {
@@ -47,6 +49,9 @@ export class InvoicingController {
   @Get('invoices')
   list(@CurrentActor() a: Actor, @Meta() m: RequestMeta, @Query(new ZodPipe(listSchema)) q: In<typeof listSchema>) { return this.inv.list(a, q, m); }
 
+  @Get('invoices/pending-work')
+  pendingWork(@CurrentActor() a: Actor, @Meta() m: RequestMeta) { return this.inv.pendingWork(a, m); }
+
   @Get('invoices/global')
   @RequirePermissions('invoices:global')
   globalPreview(@CurrentActor() a: Actor, @Meta() m: RequestMeta, @Query(new ZodPipe(periodSchema)) q: In<typeof periodSchema>) {
@@ -58,6 +63,20 @@ export class InvoicingController {
   issueGlobal(@CurrentActor() a: Actor, @Meta() m: RequestMeta, @Body(new ZodPipe(periodSchema)) b: In<typeof periodSchema>) {
     return this.inv.issueGlobal(a, b, m);
   }
+
+  @Get('invoices/:id')
+  detail(@CurrentActor() a: Actor, @Meta() m: RequestMeta, @Param('id', uuid) id: string) { return this.inv.detail(a, id, m); }
+
+  /** Modo portal: sube el XML (y el PDF, opcional) que entregó el SAT. */
+  @Post(INVOICE_REGISTER_ROUTE.slice(1))
+  @HttpCode(200)
+  register(@CurrentActor() a: Actor, @Meta() m: RequestMeta, @Param('id', uuid) id: string,
+    @Body(new ZodPipe(registerSchema)) b: In<typeof registerSchema>) { return this.inv.register(a, id, b, m); }
+
+  @Post('invoices/:id/discard')
+  @HttpCode(200)
+  discard(@CurrentActor() a: Actor, @Meta() m: RequestMeta, @Param('id', uuid) id: string,
+    @Body(new ZodPipe(discardSchema)) b: In<typeof discardSchema>) { return this.inv.discard(a, id, b, m); }
 
   @Post('invoices/:id/cancel')
   @HttpCode(200)

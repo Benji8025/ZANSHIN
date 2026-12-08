@@ -7,6 +7,7 @@ import { useCan, useMe } from '@/lib/session';
 import { useProfessionals, useRooms, useServiceTypes, professionalName } from '@/lib/queries';
 import { BLOCK_KIND, CONSENT_KIND, DISCIPLINE, LETTER_KIND, WEEKDAYS, fmtDateTime, toLocalInput } from '@/lib/labels';
 import { InvoicingSettings } from '@/components/invoicing';
+import { money } from '@/components/billing';
 import { Alert, Badge, Button, Card, Checkbox, Empty, Field, Input, PageHeader, Select, Spinner, Table, Textarea, cx } from '@/components/ui';
 
 type Tab = 'horarios' | 'clinica' | 'consultorios' | 'servicios' | 'facturacion' | 'mensajes' | 'cartas' | 'consentimientos';
@@ -312,9 +313,12 @@ function BillingSettings() {
         try { await api('/billing/settings', { method: 'PUT', body: { noShowFeePct: Number(value) } }); await q.refetch(); setPct(null);
           setMsg({ tone: 'green', text: 'Guardado. Aplica a las inasistencias que se marquen de ahora en adelante.' }); }
         catch (err) { setMsg({ tone: 'red', text: errorText(err) }); } }}>
-        <Field label="Cuota por inasistencia (% del precio del servicio)" hint="0 = no se cobran las inasistencias. Se carga al marcar la cita como «No asistió».">
-          <Input type="number" min={0} max={100} step={5} className="w-32" value={value} onChange={(e) => setPct(e.target.value)} />
+        <Field label="Cargo por inasistencia (% del precio del servicio)"
+          hint="0 = no se cobra. 100 = la sesión completa. 150 = la sesión más 50 % de multa. Se carga al marcar la cita como «No asistió».">
+          <Input type="number" min={0} max={200} step={5} className="w-32" value={value} onChange={(e) => setPct(e.target.value)} />
         </Field>
+        {Number(value) > 0 && <p className="pb-2 text-sm text-slate-600">Ejemplo: una sesión de $1,000 sin asistir genera un cargo de
+          {' '}{money(Math.round(1000 * Number(value)) / 100)}{Number(value) > 100 ? ` (sesión + ${Number(value) - 100} % de multa)` : ''}.</p>}
         <Button>Guardar</Button>
       </form>
       {msg && <div className="mt-3"><Alert tone={msg.tone}>{msg.text}</Alert></div>}

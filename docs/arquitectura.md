@@ -17,6 +17,10 @@ Documento vivo. Cada decisión lleva fecha y motivo.
 | D9 | Alcance | Se agregan **cobros, facturación CFDI 4.0 y videollamada** (5–6 llamadas simultáneas). |
 | D10 | Facturación | Factura **solo la clínica**, con **un RFC de persona moral** (aún en trámite). El módulo CFDI se configura con un emisor único; el RFC y el certificado (CSD) se cargan cuando existan. |
 | D11 | Acceso tras alta o baja | Cuando un paciente es **dado de alta o de baja**, su expediente queda en **solo lectura** para los profesionales que lo atendían. Un **alta global** cierra todas las asignaciones; si el paciente regresa, una nueva asignación devuelve el acceso de edición. |
+| D12 | Honorarios | Cada sesión tiene un **monto fijo** (precio del servicio) y cada profesional recibe **un porcentaje que define Dirección**, con fecha de inicio (ver §14). |
+| D13 | Emisión de facturas | El sistema **compila los datos** y **Recepción emite el CFDI directamente en el portal del SAT**; después registra en el sistema el XML que entrega el SAT. El PAC queda como opción futura. |
+| D14 | Figura fiscal | La clínica será **persona moral con fines de lucro**, régimen **601 General de Ley** (IVA 16 % por omisión; el contador indica qué servicios van exentos). El plazo de la factura global es el que fija el SAT. Un pago que ya va en la global **sí** se puede facturar después a nombre del paciente. |
+| D15 | Inasistencias | **Se cobran**: la sesión más **50 % de multa** (cargo del 150 % del precio). *Interpretación por confirmar con Dirección.* |
 
 ## 2. Stack
 
@@ -104,7 +108,8 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
   - El sistema guarda solo referencias, **nunca datos de tarjeta**.
 
 ### Facturación CFDI 4.0
-- Se necesita un **PAC** con API (por ejemplo Facturapi, Facturama o SW Sapien). Se paga por folio o por paquete, sin servidor propio.
+- **Decisión (D13): se emite en el portal gratuito del SAT** («Servicio de factura electrónica»), así que no hay costo por folio. El sistema prepara cada factura y guarda el XML que entrega el SAT.
+- Si más adelante el volumen lo justifica, se puede pasar a un **PAC** con API (Facturama ya está integrado; se paga por folio) sin cambiar datos.
 - **Emisor único: la clínica, persona moral (D10).** Hace falta su RFC, su régimen fiscal y su Certificado de Sello Digital (CSD) del SAT.
 - **Pendiente con su contador:** el tratamiento de IVA de los servicios de psicología y psiquiatría prestados por una persona moral, y las claves de producto/servicio del SAT.
 
@@ -115,7 +120,7 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
 | Dominio `.mx` o `.com.mx` | unos $25–40 MXN/mes (prorrateado anual) |
 | Correo | $0 |
 | WhatsApp automático | variable, por mensaje |
-| CFDI | por folio, según el PAC |
+| CFDI | $0 en el portal del SAT (por folio solo si se usa un PAC) |
 | Pagos en línea | comisión por transacción |
 
 ## 4. Fases (actualizado)
@@ -238,7 +243,7 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
 - **Cargos automáticos:**
   - Al marcar una cita como **«Asistió»**, la base crea el cargo de la sesión con el precio del servicio, sin importar quién la marque.
   - Si el status se corrige (por ejemplo a «No asistió»), el cargo automático se cancela con el motivo, y se aplica la regla del nuevo status.
-  - **Inasistencia:** se cobra un porcentaje del precio configurable por Dirección (0 % = no se cobra, valor inicial).
+  - **Inasistencia:** se cobra un porcentaje del precio configurable por Dirección, de 0 % (no se cobra, valor inicial) a 200 %. Con la decisión D15 se usa **150 %**: la sesión más 50 % de multa; el cargo dice «Inasistencia: <servicio> (sesión + 50 % de multa)».
   - **Servicio sin precio:** no se genera cargo y la cita aparece en «Asistencias sin cargo» para que Recepción la cobre a mano.
   - Cambiar el precio de un servicio no altera los cargos ya hechos.
 - **Cargos manuales** con concepto libre (reposición de constancia, etc.). Un cargo no se edita ni se borra: solo admite **descuento con motivo**, que no se puede reducir, o **cancelación con motivo**.
@@ -257,7 +262,7 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
   - El **corte** muestra lo cobrado en el turno por forma de pago y el efectivo esperado (fondo más efectivo). Se captura lo contado y, si hay diferencia, una explicación obligatoria.
   - Una caja cerrada ya no cambia.
 - La bitácora registra cargos, descuentos, cancelaciones, paquetes, pagos, anulaciones, recibos impresos, aperturas y cortes, sin datos clínicos.
-- **Pendiente de definir con la clínica:** si se pagan honorarios a profesionales por sesión (reporte de liquidación) y si las inasistencias se cobran.
+- Honorarios de los profesionales: ver §14.
 
 ## 10. Videollamada (Fase 5b)
 
@@ -300,10 +305,19 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
   - El texto que la clínica edita en Configuración se usa en el correo y en los envíos manuales; el de WhatsApp automático es el de la plantilla aprobada.
 - **Correo:** Brevo (300 correos diarios gratis) con `BREVO_API_KEY`, `EMAIL_FROM` y `EMAIL_FROM_NAME`. El remitente debe estar verificado en Brevo.
 - **Modo simulado:** con `MESSAGING_DRIVER=simulado` (por omisión) nada sale a internet; sirve para desarrollo y pruebas.
+- **Para conectarlo:** lista de pasos y variables en [conexion-whatsapp.md](conexion-whatsapp.md). Queda en simulado hasta que la clínica tenga la cuenta de Meta.
 - **Bitácora:** cambios de configuración y cada confirmación o cancelación desde el recordatorio.
 
-## 12. Facturación CFDI 4.0 (Fase 5d)
+## 12. Facturación CFDI 4.0 (Fase 5d, ajustada a D13 y D14)
 
+- **Cómo se emite (modo `INVOICE_MODE=portal`, por omisión):**
+  1. Recepción (o Dirección) pide la factura en el sistema: queda una **solicitud «Por emitir en el SAT»** con serie y folio internos, receptor, conceptos (clave SAT, unidad, descripción, valor unitario sin IVA, IVA), forma y método de pago, uso del CFDI y, si aplica, la información global o la relación 04. La solicitud **aparta sus pagos** para que no se facturen dos veces.
+  2. En «Emitir en el SAT» se ven todos los datos con un botón para copiar cada uno y el enlace al portal. Recepción entra con la e.firma o contraseña de la persona moral y genera el CFDI.
+  3. Recepción sube el **XML** que entrega el SAT (y, si quiere, su **PDF**). El sistema lo lee y lo compara con la solicitud: versión 4.0, tipo Ingreso, RFC del emisor, RFC del receptor, total (±1 centavo), serie y folio si los trae, periodo de la global y relación 04 con el folio fiscal que sustituye. Si algo no coincide, explica qué y no registra nada. El sello no se revalida: lo hizo el SAT al timbrar y se puede comprobar en verificacfdi.
+  4. Registrada, queda **Vigente** con su folio fiscal y fechas del SAT; se descargan PDF y XML y se pueden enviar por correo (al registrar o después).
+  - Una solicitud que no se emitió se **descarta** con motivo y libera sus pagos.
+  - Las cancelaciones se hacen **en el portal** y aquí se **registran** (motivo y si quedó «en proceso» porque el receptor debe aceptarla; después se confirma con «Ya se canceló»).
+- **Modo PAC (`INVOICE_MODE=pac`):** el flujo anterior, con timbrado inmediato (`PAC_DRIVER`). Queda para cuando el volumen lo justifique.
 - **Qué se factura:** lo cobrado, como «pago en una sola exhibición» (PUE). No hay facturas a crédito (PPD) ni complementos de pago.
 - **Factura a nombre del paciente:**
   - Recepción la timbra desde la cuenta del paciente, sobre un recibo de pago, con los datos fiscales que elija. Un paciente puede tener varios (él mismo, su madre o padre, una empresa).
@@ -312,20 +326,25 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
   - No se factura:
     - Un pago con saldo sin aplicar (anticipo): se factura cuando se use.
     - Un pago con forma «Otro»: no tiene clave válida en PUE.
-    - Un pago que ya esté en otra factura vigente, individual o global.
+    - Un pago que ya esté en otra factura a nombre de alguien (vigente o por emitir).
+  - **Un pago que ya va en la global sí se factura** a nombre del paciente (D14). El sistema lo permite, avisa y marca la global con «Sustituir: lleva pagos ya facturados» (ver abajo).
 - **Validaciones del receptor:** formato del RFC; régimen de persona física o moral según el RFC; uso del CFDI compatible con el régimen (D01 solo personas físicas, G03 empresas y algunos regímenes, S01 siempre); el RFC genérico no se acepta.
 - **IVA:** los precios se capturan con IVA incluido; la base y el impuesto se separan sin perder centavos. Cada servicio puede ser «IVA 16 %» o «Exento». **El tratamiento correcto lo define el contador** (la exención del art. 15 fr. XIV de la LIVA depende de quién presta el servicio y de la forma jurídica de la clínica).
-- **Factura global:** Dirección la emite al terminar el mes, a «PUBLICO EN GENERAL» (XAXX010101000, régimen 616, uso S01, C.P. de la clínica, periodicidad mensual). Lleva un concepto por recibo (01010101, ACT, «Venta») y la forma de pago del mayor importe. Una por mes. Después, esos pagos ya no se facturan a nombre de alguien.
-- **Corregir datos:** «Corregir» timbra una nueva con los mismos conceptos y la relación 04 (sustitución), y cancela la anterior con el motivo 01. Si esa cancelación falla, la nueva queda vigente y la anterior muestra «Reintentar cancelación».
+- **Factura global:** **Recepción o Dirección** la preparan al terminar el mes, a «PUBLICO EN GENERAL» (XAXX010101000, régimen 616, uso S01, C.P. de la clínica, periodicidad 04 mensual). Lleva un concepto por recibo (01010101, ACT, «Venta», con el folio del recibo como número de identificación) y la forma de pago del mayor importe. Una vigente por mes.
+  - **Plazo:** el SAT pide emitirla dentro de las 24 horas siguientes al cierre del periodo (regla 2.7.1.21 de la RMF; **confirmarlo con el contador**, las reglas cambian cada año). El sistema calcula el límite (día 1 del mes siguiente, 23:59 hora de la clínica) y en Caja → Facturas muestra un aviso con la fecha; si ya venció, el aviso es rojo.
+  - **Si después alguien pide factura de un pago incluido:** se le factura y la global se **sustituye**: «Sustituir global» prepara otra del mismo mes sin esos pagos, relacionada con la 04; ya emitida, la anterior se cancela con motivo 01. Si la global se quedara sin pagos, se cancela con motivo 02.
+- **Corregir datos:** «Corregir» prepara una nueva con los mismos conceptos y la relación 04 (sustitución). Mientras la sustituta no esté emitida, la anterior sigue vigente con sus pagos; ya registrada la sustituta, la anterior aparece con «Cancélala en el SAT (motivo 01)» y no se puede cancelar antes. Si se descarta la sustituta, la anterior queda como estaba. (En modo PAC todo ocurre en un paso y, si la cancelación falla, aparece «Reintentar cancelación».)
 - **Cancelar:** motivo 02 (errores sin relación) o 03 (no se llevó a cabo). Si el SAT exige la aceptación del receptor, queda «Cancelación pendiente» y se consulta después. Al cancelarse, sus pagos quedan libres; un pago facturado no se anula sin cancelar antes su factura (la base lo impide).
-- **Inmutabilidad:** una factura timbrada y sus conceptos no se editan ni se borran; los datos fiscales usados no se editan, se archivan.
+- **Inmutabilidad:** una solicitud solo cambia para registrarse (datos que llegan del SAT) o descartarse; una factura vigente y sus conceptos no se editan ni se borran; el PDF del SAT, una vez guardado, no se reemplaza; los datos fiscales usados no se editan, se archivan.
+- **Avisos en Caja → Facturas:** global del mes anterior pendiente y su plazo, solicitudes por emitir, globales por sustituir y facturas sustituidas que falta cancelar.
 - **PAC:**
   - `PAC_DRIVER=simulado` (por omisión): genera un XML con sello y timbre falsos, marcado «PRUEBA SIN VALIDEZ FISCAL».
   - `PAC_DRIVER=facturama`: API Web de Facturama (un emisor), con `FACTURAMA_USER`, `FACTURAMA_PASSWORD` y `PAC_SANDBOX=true|false`. El CSD de la clínica se carga en el portal del PAC, nunca en este sistema.
   - **Pendiente:** probar el driver de Facturama contra su sandbox antes de usarlo en producción, en especial el IVA exento y la cancelación.
   - El timbrado ocurre dentro de la transacción: si fallara la base justo después de timbrar, el CFDI existiría en el PAC sin registro aquí y habría que revisarlo en su portal.
-- **Representación impresa:** PDF con el QR de verificación del SAT, folio fiscal, fecha de certificación e importe con letra.
-- **Por confirmar con el contador:** claves de producto SAT de cada servicio; IVA por servicio; plazo de la factura global; si una factura nominativa puede pedirse después de incluir el pago en la global (hoy el sistema no lo permite).
+- **Representación impresa:** si se subió el PDF del SAT, ese; si no, el sistema genera uno con el QR de verificación del SAT, folio fiscal, fecha de certificación e importe con letra.
+- **Emisor (D14):** persona moral, régimen 601 General de Ley; IVA 16 % por omisión.
+- **Por confirmar con el contador:** claves de producto SAT de cada servicio; qué servicios van exentos (art. 15 fr. XIV LIVA aplica a servicios profesionales de medicina prestados por personas físicas o sociedades civiles de profesionistas; en una S.A. o S. de R.L. normalmente causan IVA); periodicidad de la global (el sistema usa mensual); el plazo vigente de la global.
 
 ## 13. Tableros (Fase 5e)
 
@@ -338,10 +357,24 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
   - Pacientes atendidos y pacientes nuevos (primera sesión atendida en el mes).
   - Series de 12 meses: cobrado, y citas según cómo terminaron.
   - Cobrado por forma de pago.
-  - Tabla por profesional: atendidas, inasistencias, cancelaciones, pacientes y cargos generados. No son honorarios: el esquema está por definir.
+  - Tabla por profesional: atendidas, inasistencias, cancelaciones, pacientes y cargos generados. Los honorarios están en su propia pantalla (§14).
 - **Privacidad:** solo cifras agregadas; ningún nombre de paciente ni dato clínico.
 - **Gráficas:** SVG propio, sin librerías.
   - Paleta categórica validada para daltonismo, en orden fijo: azul, naranja, aqua.
   - Tooltip al pasar el ratón o con el teclado.
   - Cada gráfica se puede ver como tabla.
   - Los textos van en tintas de texto, nunca en el color de la serie.
+
+## 14. Honorarios (D12)
+
+- **Regla:** cada profesional recibe el **porcentaje que define Dirección** sobre el **monto fijo de cada sesión** que atendió.
+  - Base de una sesión = precio del servicio menos descuentos.
+  - Una sesión cubierta por **paquete** vale el precio del paquete ÷ su número de sesiones (su cargo vale $0 porque el paquete se cobró al venderse).
+  - **Inasistencias cobradas:** cuentan por omisión (el profesional reservó el espacio); Dirección puede quitarlas con una casilla. La multa forma parte de la base si cuentan.
+  - Se calcula sobre lo **atendido** (devengado), aunque aún no se cobre. La columna «cobrado» es informativa; si la clínica prefiere pagar solo lo cobrado, se cambia la regla.
+- **Porcentajes con vigencia:** cada cambio tiene fecha de inicio y no altera meses anteriores; con la misma fecha, se corrige. Un profesional sin porcentaje aparece con «sin %» y su honorario no se calcula.
+- **Quién ve qué:**
+  - Dirección (`fees:manage`): define porcentajes, ve a todos, exporta CSV para nómina.
+  - Cada psicólogo o psiquiatra (`fees:read_own`): solo sus sesiones, su porcentaje y su CSV. Lo garantiza la base: la función `fee_lines` solo devuelve renglones propios salvo a Dirección.
+  - Recepción no ve honorarios.
+- **Bitácora:** cambios de porcentaje, de la casilla de inasistencias y cada exportación.

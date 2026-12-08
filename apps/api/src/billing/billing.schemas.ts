@@ -47,4 +47,4 @@ export const closeCashSchema = z.object({ countedAmount: money, notes: optText(1
 
 export const rangeSchema = z.object({ from: isoDate.optional(), to: isoDate.optional() });
 
-export const settingsSchema = z.object({ noShowFeePct: z.coerce.number().int().min(0).max(100) });
+export const settingsSchema = z.object({ noShowFeePct: z.coerce.number().int().min(0).max(200) });

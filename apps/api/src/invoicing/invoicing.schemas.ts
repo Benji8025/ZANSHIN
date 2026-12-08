@@ -4,7 +4,7 @@ const rfc = z.string().trim().toUpperCase().regex(/^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9
 const zip = z.string().trim().regex(/^\d{5}$/, 'El código postal tiene 5 dígitos');
 const regime = z.string().regex(/^\d{3}$/, 'Elige el régimen fiscal');
 /** Como aparece en la Constancia de Situación Fiscal: mayúsculas y sin el régimen societario («S.A. de C.V.»). */
-const legalName = z.string().trim().min(2).max(254).transform((s) => s.toUpperCase().replace(/\s+/g, ' '));
+export const legalName = z.string().trim().min(2).max(254).transform((s) => s.toUpperCase().replace(/\s+/g, ' '));
 
 export const taxProfileSchema = z.object({
   rfc, legalName, taxRegime: regime, zip,
@@ -18,11 +18,25 @@ export const issueSchema = z.object({
   sendEmail: z.boolean().default(true),
 });
 
-export const replaceSchema = z.object({ taxProfileId: z.uuid() });
+/** Para una factura a nombre del paciente, los datos fiscales nuevos; la global se recalcula sola. */
+export const replaceSchema = z.object({ taxProfileId: z.uuid().optional() });
+
+const reason = z.string().trim().min(5, 'Escribe el motivo (mínimo 5 caracteres)').max(500);
 
 export const cancelSchema = z.object({
   motive: z.enum(['02', '03']).optional(),
-  reason: z.string().trim().min(5, 'Escribe el motivo (mínimo 5 caracteres)').max(500),
+  reason,
+  /** Modo portal: la cancelación quedó «en proceso» en el SAT porque el receptor debe aceptarla. */
+  pending: z.boolean().default(false),
+});
+
+export const discardSchema = z.object({ reason });
+
+/** XML (texto) y, si se quiere, el PDF que entrega el portal del SAT. */
+export const registerSchema = z.object({
+  xml: z.string().min(200, 'El XML está vacío o incompleto').max(2_000_000, 'El XML pesa demasiado'),
+  pdfBase64: z.string().max(Math.ceil(5 * 1024 * 1024 / 3) * 4 + 4, 'El PDF debe pesar como máximo 5 MB').optional(),
+  sendEmail: z.boolean().default(false),
 });
 
 export const emailSchema = z.object({ to: z.email('Correo inválido').optional() });

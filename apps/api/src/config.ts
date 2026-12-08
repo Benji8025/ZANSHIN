@@ -27,7 +27,10 @@ const schema = z.object({
   BREVO_API_KEY: z.string().optional(),
   EMAIL_FROM: z.email().optional(),
   EMAIL_FROM_NAME: z.string().default('Recordatorios'),
-  // Facturación (CFDI 4.0). «simulado» genera un XML de prueba sin validez fiscal.
+  // Facturación (CFDI 4.0).
+  //  «portal»: el sistema prepara la solicitud, Recepción la emite en el portal del SAT y sube el XML (por omisión).
+  //  «pac»: timbrado directo con un PAC (PAC_DRIVER). «simulado» genera un XML de prueba sin validez fiscal.
+  INVOICE_MODE: z.enum(['portal', 'pac']).default('portal'),
   PAC_DRIVER: z.enum(['simulado', 'facturama']).default('simulado'),
   PAC_SANDBOX: z.enum(['true', 'false']).default('true'),
   FACTURAMA_USER: z.string().optional(),
