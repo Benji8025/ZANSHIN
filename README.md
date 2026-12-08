@@ -114,3 +114,4 @@ Las pruebas crean y borran bases de datos temporales.
 | GET/POST | `/invoices/global?year&month` (vista previa y timbrado de la factura global del mes) | Dirección |
 | POST | `/invoices/:id/cancel` (motivo 02 o 03), `/invoices/:id/replace` (sustitución, motivo 01), `/invoices/:id/refresh`, `/invoices/:id/email` | Recepción y Dirección (la global, solo Dirección) |
 | GET | `/invoices/:id/pdf`, `/invoices/:id/xml` | Recepción y Dirección |
+| GET | `/reports/dashboard?month=AAAA-MM` (tableros: cobrado, cartera, facturado, citas, inasistencia, por profesional; solo cifras agregadas) | Dirección |

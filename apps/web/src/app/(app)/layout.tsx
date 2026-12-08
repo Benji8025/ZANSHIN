@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { BellRing, CalendarDays, FileSignature, LogOut, Menu, ScrollText, Settings, Share2, Users, UserRound, Wallet } from 'lucide-react';
+import { BarChart3, BellRing, CalendarDays, FileSignature, LogOut, Menu, ScrollText, Settings, Share2, Users, UserRound, Wallet } from 'lucide-react';
 import type { Permission } from '@clinica/permissions';
 import { api } from '@/lib/api';
 import { SessionProvider, useMeQuery } from '@/lib/session';
@@ -17,6 +17,7 @@ const NAV: { href: string; label: string; icon: typeof CalendarDays; perms: Perm
   { href: '/compartir', label: 'Compartir notas', icon: Share2, perms: ['share:request', 'share:approve'] },
   { href: '/cartas', label: 'Cartas', icon: FileSignature, perms: ['letters:draft', 'letters:approve', 'letters:deliver'] },
   { href: '/caja', label: 'Caja', icon: Wallet, perms: ['payments:manage'] },
+  { href: '/tableros', label: 'Tableros', icon: BarChart3, perms: ['finance:reports'] },
   { href: '/recordatorios', label: 'Recordatorios', icon: BellRing, perms: ['reminders:manage'] },
   { href: '/usuarios', label: 'Usuarios', icon: Users, perms: ['users:manage'] },
   { href: '/configuracion', label: 'Configuración', icon: Settings, perms: ['catalogs:manage', 'agenda:manage_all', 'agenda:manage_own'] },

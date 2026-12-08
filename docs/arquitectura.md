@@ -127,7 +127,7 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
 | 2 | Capa clínica compartida, notas con plantilla (firma y adendas), cifrado de notas, flujo de compartición (D4) | ✅ API y pantallas |
 | 3 | Psiquiatría: recetas con folio, PDF y verificación por QR, medicamentos activos, estudios médicos con resultados y archivos cifrados | ✅ API y pantallas |
 | 4 | Pruebas psicométricas, evaluación psicológica, cartas de status y alta (D3), consentimientos con firma | ✅ API y pantallas |
-| 5 | Cobros y caja, CFDI, videollamada Jitsi, recordatorios automáticos por WhatsApp y correo, tableros | 🟡 Cobros y caja (5a), videollamada (5b), recordatorios automáticos (5c) y facturación (5d) hechos |
+| 5 | Cobros y caja, CFDI, videollamada Jitsi, recordatorios automáticos por WhatsApp y correo, tableros | ✅ Hecha (5a cobros y caja · 5b videollamada · 5c recordatorios · 5d facturación · 5e tableros) |
 | 6 | Despliegue endurecido, respaldos probados, pentest, derechos ARCO | |
 
 ## 5. Reglas de la agenda (Fase 1)
@@ -326,3 +326,22 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
   - El timbrado ocurre dentro de la transacción: si fallara la base justo después de timbrar, el CFDI existiría en el PAC sin registro aquí y habría que revisarlo en su portal.
 - **Representación impresa:** PDF con el QR de verificación del SAT, folio fiscal, fecha de certificación e importe con letra.
 - **Por confirmar con el contador:** claves de producto SAT de cada servicio; IVA por servicio; plazo de la factura global; si una factura nominativa puede pedirse después de incluir el pago en la global (hoy el sistema no lo permite).
+
+## 13. Tableros (Fase 5e)
+
+- **Quién:** solo Dirección (`finance:reports`). Cada consulta queda en la bitácora.
+- **Qué muestran (por mes, cortado en la zona horaria de la clínica):**
+  - Cobrado, con su variación contra el mes anterior, y los cargos generados.
+  - Por cobrar hoy, y la cartera por antigüedad del cargo (0–30, 31–60, 61–90, más de 90 días).
+  - Qué parte de lo cobrado está facturada, a nombre de pacientes o en la global.
+  - Sesiones atendidas; inasistencia, calculada como no asistió ÷ (asistió + no asistió); cancelaciones.
+  - Pacientes atendidos y pacientes nuevos (primera sesión atendida en el mes).
+  - Series de 12 meses: cobrado, y citas según cómo terminaron.
+  - Cobrado por forma de pago.
+  - Tabla por profesional: atendidas, inasistencias, cancelaciones, pacientes y cargos generados. No son honorarios: el esquema está por definir.
+- **Privacidad:** solo cifras agregadas; ningún nombre de paciente ni dato clínico.
+- **Gráficas:** SVG propio, sin librerías.
+  - Paleta categórica validada para daltonismo, en orden fijo: azul, naranja, aqua.
+  - Tooltip al pasar el ratón o con el teclado.
+  - Cada gráfica se puede ver como tabla.
+  - Los textos van en tintas de texto, nunca en el color de la serie.
