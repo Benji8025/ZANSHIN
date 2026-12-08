@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { BarChart3, BellRing, CalendarDays, FileSignature, HandCoins, LogOut, Menu, ScrollText, Settings, Share2, Users, UserRound, Wallet } from 'lucide-react';
+import { BarChart3, BellRing, CalendarDays, FileSignature, HandCoins, LogOut, Menu, ScrollText, Settings, Share2, ShieldCheck, Users, UserRound, Wallet } from 'lucide-react';
 import type { Permission } from '@clinica/permissions';
 import { api } from '@/lib/api';
 import { SessionProvider, useMeQuery } from '@/lib/session';
@@ -20,6 +20,7 @@ const NAV: { href: string; label: string; icon: typeof CalendarDays; perms: Perm
   { href: '/tableros', label: 'Tableros', icon: BarChart3, perms: ['finance:reports'] },
   { href: '/honorarios', label: 'Honorarios', icon: HandCoins, perms: ['fees:manage', 'fees:read_own'] },
   { href: '/recordatorios', label: 'Recordatorios', icon: BellRing, perms: ['reminders:manage'] },
+  { href: '/arco', label: 'Derechos ARCO', icon: ShieldCheck, perms: ['arco:register'] },
   { href: '/usuarios', label: 'Usuarios', icon: Users, perms: ['users:manage'] },
   { href: '/configuracion', label: 'Configuración', icon: Settings, perms: ['catalogs:manage', 'agenda:manage_all', 'agenda:manage_own'] },
   { href: '/bitacora', label: 'Bitácora', icon: ScrollText, perms: ['audit:read'] },

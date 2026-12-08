@@ -20,6 +20,7 @@ const PATIENT_COLUMNS = `
   patient_is_minor(p.birth_date) AS es_menor, p.sex, p.gender_identity, p.phone, p.email, p.address,
   p.emergency_contact_name, p.emergency_contact_phone, p.preferred_channel, p.global_status,
   p.curp_enc IS NOT NULL AS tiene_curp, p.created_at, p.updated_at,
+  p.no_automatic_messages, p.blocked_at, p.retain_until,
   CASE WHEN app_is_front_desk() OR app_is_care_team(p.id) THEN 'EDICION' ELSE 'SOLO_LECTURA' END AS acceso`;
 
 const ASSIGNMENTS_JSON = `
@@ -64,6 +65,9 @@ export class PatientsService {
       return patient;
     });
   }
+
+  /** Para el informe de acceso ARCO: todos los datos administrativos, sin registrar consulta (la registra ARCO). */
+  loadForReport(db: Db, id: string) { return this.load(db, id); }
 
   private async load(db: Db, id: string) {
     const { rows: [p] } = await db.query(

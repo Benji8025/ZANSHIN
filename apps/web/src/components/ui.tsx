@@ -134,10 +134,10 @@ export function Modal({ open, onClose, title, children, footer, wide }:
 }
 
 /** Marca de pendiente: algo que la clínica debe revisar con su contador antes de darlo por bueno (ver docs/pendientes.md). */
-export function ReviewMark({ note }: { note: string }) {
+export function ReviewMark({ note, who = 'el contador' }: { note: string; who?: string }) {
   return (
     <span title={note} className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 align-middle text-xs font-medium text-violet-800 ring-1 ring-inset ring-violet-200">
-      <Flag className="size-3" aria-hidden />Por revisar con el contador<span className="sr-only">: {note}</span>
+      <Flag className="size-3" aria-hidden />Por revisar con {who}<span className="sr-only">: {note}</span>
     </span>
   );
 }

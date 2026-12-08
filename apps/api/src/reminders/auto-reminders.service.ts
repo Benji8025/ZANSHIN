@@ -88,6 +88,8 @@ export class AutoRemindersService implements OnApplicationBootstrap, OnModuleDes
          FROM appointments a JOIN patients p ON p.id = a.patient_id JOIN users u ON u.id = a.professional_id
          LEFT JOIN professional_profiles pp ON pp.user_id = a.professional_id LEFT JOIN rooms rm ON rm.id = a.room_id
         WHERE a.clinic_id = app_clinic_id() AND a.status IN ('PROGRAMADA', 'CONFIRMADA')
+          -- oposición (ARCO) o expediente bloqueado: sin mensajes automáticos
+          AND NOT p.no_automatic_messages AND p.blocked_at IS NULL
           AND lower(a.period) > $1::timestamptz + interval '30 minutes'
           AND lower(a.period) <= $1::timestamptz + make_interval(hours => $2)
           -- ni automático previo ni uno manual reciente de Recepción

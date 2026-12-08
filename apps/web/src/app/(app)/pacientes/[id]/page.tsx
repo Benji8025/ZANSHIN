@@ -30,6 +30,7 @@ interface Patient {
   phone: string | null; email: string | null; address: string | null; emergency_contact_name: string | null;
   emergency_contact_phone: string | null; preferred_channel: string; admin_notes: string | null; global_status: string;
   acceso: 'EDICION' | 'SOLO_LECTURA'; equipo_tratante: Assignment[]; tutores: Guardian[];
+  no_automatic_messages: boolean; blocked_at: string | null; retain_until: string | null;
 }
 
 const SEX: Record<string, string> = { F: 'Femenino', M: 'Masculino', X: 'Otro / no binario' };
@@ -61,7 +62,8 @@ export default function PatientPage() {
   if (patient.isLoading) return <Spinner />;
   if (patient.error || !patient.data) return <Alert>{patient.error ? errorText(patient.error) : 'Paciente no encontrado'}</Alert>;
   const p = patient.data;
-  const readOnly = p.acceso === 'SOLO_LECTURA';
+  const blocked = !!p.blocked_at;
+  const readOnly = p.acceso === 'SOLO_LECTURA' || blocked;
   const years = age(p.birth_date);
   const st = PATIENT_STATUS[p.global_status];
 
@@ -76,6 +78,7 @@ export default function PatientPage() {
             {years !== null && <span>{years} años</span>}
             {p.es_menor && <Badge tone="amber">Menor de edad</Badge>}
             {p.preferred_name && <span>· Prefiere “{p.preferred_name}”</span>}
+            {p.no_automatic_messages && <Badge tone="slate">Sin mensajes automáticos (oposición ARCO)</Badge>}
           </div>
         </div>
         {!readOnly && (
@@ -86,7 +89,12 @@ export default function PatientPage() {
           </div>
         )}
       </div>
-      {readOnly && (
+      {blocked && (
+        <div className="mb-4"><Alert><Lock className="mr-1 inline size-4" />
+          Expediente <b>bloqueado</b> por una solicitud de cancelación (ARCO) el {new Date(p.blocked_at!).toLocaleDateString('es-MX')}. Solo Dirección lo ve;
+          no se modifica ni se agenda. Se conserva hasta el {new Date(`${p.retain_until}T12:00:00`).toLocaleDateString('es-MX')} (NOM-004) y después puede suprimirse.</Alert></div>
+      )}
+      {readOnly && !blocked && (
         <div className="mb-4"><Alert tone="blue"><Lock className="mr-1 inline size-4" />
           Este paciente fue dado de alta o de baja contigo: puedes consultar su expediente, pero no modificarlo.</Alert></div>
       )}

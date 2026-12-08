@@ -136,7 +136,7 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
 | 3 | Psiquiatría: recetas con folio, PDF y verificación por QR, medicamentos activos, estudios médicos con resultados y archivos cifrados | ✅ API y pantallas |
 | 4 | Pruebas psicométricas, evaluación psicológica, cartas de status y alta (D3), consentimientos con firma | ✅ API y pantallas |
 | 5 | Cobros y caja, CFDI, videollamada Jitsi, recordatorios automáticos por WhatsApp y correo, tableros | ✅ Hecha (5a cobros y caja · 5b videollamada · 5c recordatorios · 5d facturación · 5e tableros) |
-| 6 | Despliegue endurecido, respaldos probados, pentest, derechos ARCO | |
+| 6 | Despliegue endurecido, respaldos probados, pentest, derechos ARCO | En curso (6a derechos ARCO ✅) |
 
 ## 5. Reglas de la agenda (Fase 1)
 - **Sin empalmes**, garantizado por la base de datos: un profesional, un consultorio o un paciente no pueden tener dos citas vigentes a la misma hora. Las canceladas liberan el horario.
@@ -395,3 +395,15 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
   - Cada psicólogo o psiquiatra (`fees:read_own`): solo sus sesiones, su porcentaje y su CSV. Lo garantiza la base: la función `fee_lines` solo devuelve renglones propios salvo a Dirección.
   - Recepción no ve honorarios.
 - **Bitácora:** cambios de porcentaje, de la casilla de inasistencias y cada exportación.
+
+## 15. Derechos ARCO (Fase 6a)
+
+- **Quién:** Recepción registra la solicitud (`arco:register`); Dirección la responde y la hace efectiva (`arco:resolve`). Los clínicos no ven las solicitudes. Todo queda en la bitácora y la solicitud no se modifica ni se borra (lo impide la base).
+- **Registro:** paciente titular, derecho, quién solicita (titular, tutor o representante), identificación con que se acreditó, medio de llegada y de respuesta, descripción y fecha de recepción. Folio `ARCO-AAAA-NNNNN`. Dirección recibe un aviso.
+- ⚠️ **Plazos** (LFPDPPP; confirmar con el asesor legal contra la ley vigente de 2025): responder en **20 días hábiles** desde la recepción; si procede, hacerla efectiva en **15 días hábiles** desde la respuesta. Los días hábiles excluyen fines de semana y los descansos obligatorios del art. 74 LFT; no conocen días inhábiles extraordinarios. La pantalla muestra los días que faltan y marca en rojo los vencidos.
+- **Respuesta:** procedente, procedente en parte o improcedente, con el texto que se comunica al titular. Se da una vez.
+- **Efectos al hacerla efectiva:**
+  - **Acceso:** «Informe de datos personales» en PDF: identificación y contacto (con CURP descifrada), tutores, equipo tratante, citas, pagos, facturas, consentimientos, mensajes enviados, finalidades y transferencias. La información clínica se entrega como **resumen clínico** del profesional, en los términos de la NOM-004.
+  - **Rectificación:** se corrige en el expediente y se anota qué cambió.
+  - **Cancelación = bloqueo:** el expediente clínico debe conservarse al menos **5 años desde el último acto médico** (NOM-004-SSA3-2012), así que no se borra. Se cancelan sus citas próximas (el anticipo queda como saldo a favor), el paciente deja de verse para todos salvo Dirección, la base impide modificarlo y agendarle, no recibe mensajes y se registra la fecha a partir de la cual podrá suprimirse (`retain_until`).
+  - **Oposición:** se desactivan los mensajes automáticos del paciente (los recordatorios lo saltan). Una oposición a otro uso se atiende a mano y se anota.
