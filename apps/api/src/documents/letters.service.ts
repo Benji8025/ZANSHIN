@@ -106,6 +106,11 @@ export class LettersService {
       if (!tpl) throw new NotFoundException('No hay plantilla para ese tipo de carta');
       const vars = await this.variables(db, patientId, input.signerId);
       if (!vars) throw new BadRequestException('Ese profesional no atiende ni atendió a este paciente');
+      // Una constancia de asistencia sin asistencias registradas no se emite (ni se deja solicitar).
+      if (vars.sesiones === '0' && (input.kind === 'CONSTANCIA_ASISTENCIA' || /\{\{\s*(sesiones|ultima_sesion)\s*\}\}/.test(tpl.body))) {
+        throw new BadRequestException(`${vars.paciente} no tiene sesiones con asistencia registrada con ${vars.profesional}. `
+          + 'Marca las citas como «Asistió» en la agenda y vuelve a solicitarla.');
+      }
       const body = render(tpl.body, { ...vars, destinatario: input.addressee });
       const id = randomUUID();
       await db.query(

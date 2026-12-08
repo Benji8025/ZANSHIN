@@ -101,3 +101,5 @@ export function permissionsFor(roles: readonly string[]): Permission[] {
 export function isRole(value: string): value is Role {
   return (ROLES as readonly string[]).includes(value);
 }
+
+export * from './notes';

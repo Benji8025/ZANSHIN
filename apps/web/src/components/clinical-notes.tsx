@@ -1,13 +1,14 @@
 'use client';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FilePlus2, Lock, Share2, ShieldCheck, ShieldX, UserPlus } from 'lucide-react';
+import { ClipboardList, FilePlus2, Lock, Share2, ShieldCheck, ShieldX, UserPlus } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { useMe } from '@/lib/session';
-import { NOTE_FIELDS, NOTE_KIND, fmtDateTime, fmtDay, localDate } from '@/lib/labels';
+import { NOTE_KIND_ROLE, NOTE_KINDS, noteFields, type NoteKind } from '@clinica/permissions';
+import { NOTE_KIND, fmtDateTime, fmtDay, localDate } from '@/lib/labels';
 import { Alert, Badge, Button, Card, Checkbox, Empty, Field, Input, Modal, Select, Spinner, Textarea } from '@/components/ui';
 
-type Content = Record<(typeof NOTE_FIELDS)[number]['key'], string>;
+type Content = Record<string, string>;
 interface NoteItem { id: string; session_date: string; kind: string; status: 'BORRADOR' | 'FIRMADA'; signed_at: string | null;
   author_id: string; autor: string; adendas: number; acceso: 'AUTOR' | 'DIRECCION' | 'CONCESION' }
 interface NoteDetail {
@@ -17,7 +18,10 @@ interface NoteDetail {
 }
 export interface TeamMember { profesionalId: string; profesional: string; disciplina: string }
 
-const emptyContent = (): Content => ({ temas: '', observaciones: '', intervencion: '', plan: '', riesgo: '' });
+const emptyContent = (kind: string): Content => Object.fromEntries(noteFields(kind).map((f) => [f.key, '']));
+const INTAKE: Record<string, NoteKind> = { PSICOLOGIA: 'ENTREVISTA_PSICOLOGICA', PSIQUIATRIA: 'ENTREVISTA_PSIQUIATRICA' };
+/** Tipos que el usuario puede redactar: las entrevistas, solo su disciplina. */
+const kindsFor = (roles: string[]) => NOTE_KINDS.filter((k) => !NOTE_KIND_ROLE[k] || roles.includes(NOTE_KIND_ROLE[k]!));
 const ACCESS_LABEL: Record<string, string> = { AUTOR: 'Tuya', DIRECCION: 'Acceso de Dirección', CONCESION: 'Compartida contigo' };
 
 /**
@@ -29,7 +33,8 @@ export function ClinicalNotes({ patientId, team }: { patientId: string; team: Te
   const qc = useQueryClient();
   const q = useQuery<{ puedeEscribir: boolean; notas: NoteItem[] }>({ queryKey: ['notes', patientId], queryFn: () => api(`/patients/${patientId}/notes`) });
   const [open, setOpen] = useState<string | null>(null);
-  const [modal, setModal] = useState<null | 'new' | 'request' | 'share'>(null);
+  const [modal, setModal] = useState<null | 'new' | 'intake' | 'request' | 'share'>(null);
+  const intakeKind = me.roles.map((r) => INTAKE[r]).find(Boolean);
   const refresh = () => qc.invalidateQueries({ queryKey: ['notes', patientId] });
 
   if (q.isLoading) return <Spinner />;
@@ -46,6 +51,7 @@ export function ClinicalNotes({ patientId, team }: { patientId: string; team: Te
         <div className="flex flex-wrap gap-2">
           {puedeEscribir && colleagues.length > 0 && <Button variant="secondary" size="sm" onClick={() => setModal('request')}><UserPlus className="size-4" />Solicitar notas</Button>}
           {puedeEscribir && colleagues.length > 0 && mySigned.length > 0 && <Button variant="secondary" size="sm" onClick={() => setModal('share')}><Share2 className="size-4" />Compartir mis notas</Button>}
+          {puedeEscribir && intakeKind && <Button variant="secondary" size="sm" onClick={() => setModal('intake')}><ClipboardList className="size-4" />Entrevista inicial</Button>}
           {puedeEscribir && <Button size="sm" onClick={() => setModal('new')}><FilePlus2 className="size-4" />Nueva nota</Button>}
         </div>
       </div>
@@ -70,17 +76,29 @@ export function ClinicalNotes({ patientId, team }: { patientId: string; team: Te
         </Card>
       )}
       {open && <NoteModal id={open} canAmend={puedeEscribir} onClose={() => setOpen(null)} onChanged={refresh} />}
-      {modal === 'new' && <NoteEditor patientId={patientId} onClose={() => setModal(null)} onSaved={(id) => { refresh(); setModal(null); setOpen(id); }} />}
+      {(modal === 'new' || modal === 'intake') && <NoteEditor patientId={patientId} initialKind={modal === 'intake' ? intakeKind : undefined} onClose={() => setModal(null)} onSaved={(id) => { refresh(); setModal(null); setOpen(id); }} />}
       {modal === 'request' && <RequestModal patientId={patientId} colleagues={colleagues} onClose={() => setModal(null)} />}
       {modal === 'share' && <ShareModal patientId={patientId} colleagues={colleagues} notes={mySigned} onClose={() => setModal(null)} />}
     </>
   );
 }
 
-function NoteEditor({ patientId, note, onClose, onSaved }: { patientId: string; note?: NoteDetail; onClose: () => void; onSaved: (id: string) => void }) {
+function NoteEditor({ patientId, note, initialKind, onClose, onSaved }:
+  { patientId: string; note?: NoteDetail; initialKind?: string; onClose: () => void; onSaved: (id: string) => void }) {
+  const me = useMe();
   const [date, setDate] = useState(note?.fechaSesion ?? localDate());
-  const [kind, setKind] = useState(note?.tipo ?? 'SEGUIMIENTO');
-  const [content, setContent] = useState<Content>(note?.contenido ?? emptyContent());
+  const [kind, setKindState] = useState(note?.tipo ?? initialKind ?? 'SEGUIMIENTO');
+  const [content, setContent] = useState<Content>(note?.contenido ?? emptyContent(note?.tipo ?? initialKind ?? 'SEGUIMIENTO'));
+  const fields = noteFields(kind);
+  const intake = kind.startsWith('ENTREVISTA_');
+  /** Al cambiar a otra plantilla se conserva lo escrito en los campos que existan en ambas. */
+  function setKind(k: string) {
+    const next = emptyContent(k);
+    for (const key of Object.keys(next)) next[key] = content[key] ?? '';
+    const lost = Object.entries(content).filter(([key, v]) => v.trim() && !(key in next));
+    if (lost.length && !window.confirm('La otra plantilla tiene campos distintos: se perderá lo escrito en algunos campos. ¿Continuar?')) return;
+    setKindState(k); setContent(next);
+  }
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   async function save() {
@@ -96,20 +114,21 @@ function NoteEditor({ patientId, note, onClose, onSaved }: { patientId: string; 
     } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   }
   return (
-    <Modal open onClose={onClose} title={note ? 'Editar borrador' : 'Nueva nota de sesión'} wide
+    <Modal open onClose={onClose} title={note ? 'Editar borrador' : intake ? NOTE_KIND[kind] : 'Nueva nota de sesión'} wide
       footer={<><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button loading={busy} onClick={save}>Guardar borrador</Button></>}>
       {error && <Alert>{error}</Alert>}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Fecha de la sesión"><Input type="date" value={date} max={localDate()} onChange={(e) => setDate(e.target.value)} /></Field>
+        <Field label={intake ? 'Fecha de la entrevista' : 'Fecha de la sesión'}><Input type="date" value={date} max={localDate()} onChange={(e) => setDate(e.target.value)} /></Field>
         <Field label="Tipo de nota">
           <Select value={kind} onChange={(e) => setKind(e.target.value)}>
-            {Object.entries(NOTE_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            {kindsFor(me.roles).map((k) => <option key={k} value={k}>{NOTE_KIND[k]}</option>)}
           </Select>
         </Field>
       </div>
-      {NOTE_FIELDS.map((f) => (
+      {intake && <p className="text-sm text-slate-600">Llena lo que obtengas en la entrevista; puedes guardar el borrador y completarlo después. Ningún campo es obligatorio.</p>}
+      {fields.map((f) => (
         <Field key={f.key} label={f.label} hint={f.hint}>
-          <Textarea value={content[f.key]} maxLength={10000} onChange={(e) => setContent({ ...content, [f.key]: e.target.value })} />
+          <Textarea rows={f.rows ?? 3} value={content[f.key] ?? ''} maxLength={10000} onChange={(e) => setContent({ ...content, [f.key]: e.target.value })} />
         </Field>
       ))}
       <p className="text-xs text-slate-500">Se guarda como borrador: solo tú lo ves y puedes editarlo. Al firmarla ya no se podrá modificar.</p>
@@ -138,7 +157,7 @@ function NoteModal({ id, canAmend, onClose, onChanged }: { id: string; canAmend:
   const mine = n?.autorId === me.id;
 
   return (
-    <Modal open onClose={onClose} title="Nota de sesión" wide footer={n && (
+    <Modal open onClose={onClose} title={n?.tipo.startsWith('ENTREVISTA_') ? NOTE_KIND[n.tipo] : 'Nota de sesión'} wide footer={n && (
       mode === 'sign' ? <>
         <Button variant="secondary" onClick={() => setMode(null)}>Volver</Button>
         <Button loading={busy} onClick={() => act(() => api(`/notes/${id}/sign`, { method: 'POST' }))}>Firmar definitivamente</Button>
@@ -169,7 +188,7 @@ function NoteModal({ id, canAmend, onClose, onChanged }: { id: string; canAmend:
         {mode === 'sign' && <Alert tone="amber">Al firmar, la nota queda cerrada: no se podrá modificar ni borrar. Las correcciones posteriores se hacen con adendas, que también quedan firmadas.</Alert>}
         {mode === 'delete' && <Alert tone="amber">Se borrará este borrador. Esta acción no se puede deshacer.</Alert>}
         <dl className="space-y-3 text-sm">
-          {NOTE_FIELDS.map((f) => (
+          {noteFields(n.tipo).map((f) => (
             <div key={f.key}>
               <dt className="font-medium text-slate-700">{f.label}</dt>
               <dd className="whitespace-pre-wrap text-slate-900">{n.contenido[f.key]?.trim() || <span className="text-slate-400">—</span>}</dd>

@@ -197,8 +197,18 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
 - **Bitácora:** queda registrado cada consulta, emisión, impresión y cancelación de recetas, cada impresión de solicitudes y cada descarga de archivos.
 
 ## 8. Evaluación y documentos (Fase 4)
+- **Entrevistas iniciales:** son tipos de nota clínica con plantilla propia, así que siguen las mismas reglas de las notas: borrador privado, firma inmutable (D1), adendas y compartición con aprobación (D4).
+  - **Psicológica** (la redacta psicología), con enfoque contextual: motivo, historia del problema, análisis funcional, evitación experiencial y flexibilidad, valores, historia personal, familia, salud, tratamientos previos, examen mental, riesgo, formulación y plan.
+  - **Psiquiátrica** (la redacta psiquiatría), con los apartados de historia clínica de la NOM-004: padecimiento actual, antecedentes psiquiátricos, heredofamiliares, patológicos y no patológicos, gineco-obstétricos, sustancias, medicamentos, signos vitales, examen mental, riesgo, impresión diagnóstica y plan.
+  - Las plantillas viven en `packages/permissions/src/notes.ts`. Se pueden agregar campos, pero no renombrar los existentes, porque cambiaría la huella de las notas ya firmadas.
 - **Pruebas psicométricas:**
-  - **PHQ-9, GAD-7 y AUDIT** (dominio público) se aplican en pantalla y **se califican en el servidor**: el puntaje y la severidad no los captura nadie a mano.
+  - Catálogo de instrumentos **de uso libre, sin licencias**, que se aplican en pantalla y **se califican en el servidor** (con reactivos inversos, promedios y subescalas):
+    - Tamizaje: PHQ-9, GAD-7, AUDIT.
+    - Terapia cognitivo-conductual: DASS-21 (depresión, ansiedad y estrés por subescala), PSWQ (preocupación), WSAS (impacto funcional), PCL-5 (estrés postraumático, con sus cuatro grupos de síntomas).
+    - Tercera generación: AAQ-II (inflexibilidad psicológica), CFQ-7 (fusión cognitiva), AFQ-Y8 (inflexibilidad en niños y adolescentes), SCS-SF (autocompasión, con seis subescalas).
+  - Cada instrumento lleva su referencia y la versión en español en que se basa. **La redacción de los reactivos debe cotejarse con la publicación validada antes del uso clínico.** CFQ-7 y AFQ-Y8 no tienen puntos de corte: se comparan con la línea base del paciente.
+  - Otros instrumentos libres (FFMQ, MAAS, DERS, VQ, CompACT…) se registran como «otra prueba» hasta que se agreguen al catálogo con su redacción verificada.
+  - En el DASS-21, una respuesta de 2 o más en los reactivos 10 o 21 marca **desesperanza** y avisa al equipo tratante.
   - Las pruebas con derechos de autor (BDI-II, MMPI-2, WAIS…) **no se reproducen**. Se aplican en su protocolo oficial y aquí se registra el resultado («otra prueba»: puntaje, clasificación, subescalas, interpretación), con el protocolo escaneado adjunto.
   - Las registra psicología o psiquiatría del equipo tratante actual. Las ve todo el equipo tratante y Dirección (D5); Recepción no.
   - Si el reactivo 9 del PHQ-9 es mayor que 0, se marca **riesgo suicida** y se avisa a todo el equipo tratante. El aviso no lleva contenido clínico: solo invita a revisar.
@@ -208,7 +218,7 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
   - Al firmarse recibe folio `EVA-2026-00001`, se guarda una copia cifrada con huella SHA-256 y ya no cambia. El PDF siempre se genera de esa copia.
 - **Cartas (D3):**
   - **Plantilla estándar** por tipo (constancia de asistencia, de tratamiento, carta de alta, otra) que edita Dirección. Se llena con **datos administrativos**: inicio de la atención, número de sesiones asistidas, última sesión, fecha de alta. Nunca con datos clínicos.
-  - **Recepción** la solicita para cualquier profesional que atienda o haya atendido al paciente. Un profesional solo pide las que él firmará.
+  - **Recepción** la solicita para cualquier profesional que atienda o haya atendido al paciente. Una constancia de asistencia (o cualquier carta cuya plantilla use sesiones) **no se puede solicitar** si no hay citas marcadas como «Asistió» con ese profesional. Un profesional solo pide las que él firmará.
   - **El profesional firmante** la revisa, puede corregir el texto y la **aprueba**. Si queda algún «[sin dato]», no se puede aprobar. Al aprobarla recibe folio `CAR-…`, huella y **código QR** de verificación pública (`/verificar/carta/<código>`, con las iniciales del paciente).
   - **Recepción** la imprime o envía y **registra la entrega**: medio y a quién.
   - Una carta aprobada no se modifica. La cancela el firmante o Dirección, y la verificación pública la muestra como cancelada.

@@ -61,7 +61,7 @@ afterAll(async () => { await t?.stop(); });
 
 describe('pruebas psicométricas', () => {
   it('se califican en el servidor y una respuesta de riesgo avisa al equipo', async () => {
-    expect((await ana.req('GET', '/psychometrics/instruments')).body.map((i: any) => i.code)).toEqual(['PHQ9', 'GAD7', 'AUDIT']);
+    expect((await ana.req('GET', '/psychometrics/instruments')).body.map((i: any) => i.code)).toEqual(['PHQ9', 'GAD7', 'AUDIT', 'AAQ2', 'CFQ7', 'AFQY8', 'SCSSF', 'DASS21', 'PSWQ', 'WSAS', 'PCL5']);
     const answers = [2, 2, 1, 2, 1, 1, 1, 0, 1];
     expect((await rec.req('POST', `/patients/${id.p}/psychometrics`, { mode: 'CALIFICADA', instrument: 'PHQ9', administeredOn: today(), answers })).status).toBe(403);
     expect((await luis.req('POST', `/patients/${id.p}/psychometrics`, { mode: 'CALIFICADA', instrument: 'PHQ9', administeredOn: today(), answers })).status).toBe(404);
@@ -202,6 +202,13 @@ describe('cartas (D3)', () => {
     expect((await rec.raw('GET', `/letters/${id.l1}/pdf`)).statusCode).toBe(200);   // se reimprime con sello de cancelada
   });
 
+  it('no se solicita una constancia que necesita sesiones si no hay asistencias registradas', async () => {
+    const r = await rec.req('POST', `/patients/${id.p}/letters`, { kind: 'CONSTANCIA_ASISTENCIA', signerId: id.perez });
+    expect(r.status).toBe(400);
+    expect(r.body.message).toMatch(/no tiene sesiones con asistencia registrada con Dr\. Juan Pérez/);
+    expect((await rec.req('POST', `/patients/${id.p}/letters`, { kind: 'CARTA_ALTA', signerId: id.perez })).status).toBe(400);
+  });
+
   it('carta de alta con datos faltantes no se aprueba; el firmante puede rechazar', async () => {
     const r = await rec.req('POST', `/patients/${id.p}/letters`, { kind: 'CARTA_ALTA', signerId: id.ana });
     expect(r.status).toBe(201);
@@ -283,5 +290,48 @@ describe('consentimientos (D6)', () => {
     expect(all.map((x: any) => [x.version, x.active, x.firmas])).toEqual([[2, true, 1], [1, false, 0]]);
     const tl = (await t.director.req('GET', '/audit?entityType=consent')).body;
     expect(JSON.stringify(tl)).toContain('CONSENT_SIGNED');
+  });
+});
+
+describe('entrevistas iniciales', () => {
+  it('cada disciplina redacta la suya, con su plantilla', async () => {
+    expect((await perez.req('POST', `/patients/${id.p}/notes`, { sessionDate: today(), kind: 'ENTREVISTA_PSICOLOGICA', content: {} })).status).toBe(403);
+    expect((await ana.req('POST', `/patients/${id.p}/notes`, { sessionDate: today(), kind: 'ENTREVISTA_PSIQUIATRICA', content: {} })).status).toBe(403);
+    const bad = await ana.req('POST', `/patients/${id.p}/notes`, { sessionDate: today(), kind: 'ENTREVISTA_PSICOLOGICA', content: { temas: 'x' } });
+    expect(bad.status).toBe(400);
+    expect(bad.body.message).toMatch(/plantilla/);
+    const r = await ana.req('POST', `/patients/${id.p}/notes`, { sessionDate: today(), kind: 'ENTREVISTA_PSICOLOGICA',
+      content: { motivo: 'Ansiedad que le impide ir a la universidad', evitacion: 'Evita clases y reuniones; mucha fusión con «voy a fallar»',
+        valores: 'Terminar la carrera, cuidar a su hermana', plan: 'ACT, 12 sesiones; AAQ-II y CFQ como línea base' } });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    const g = (await ana.req('GET', `/notes/${r.body.id}`)).body;
+    expect(g.tipo).toBe('ENTREVISTA_PSICOLOGICA');
+    expect(Object.keys(g.contenido)).toContain('analisis_funcional');
+    expect(g.contenido.valores).toBe('Terminar la carrera, cuidar a su hermana');
+    expect((await ana.req('POST', `/notes/${r.body.id}/sign`)).status).toBe(201);
+    expect((await ana.req('GET', `/notes/${r.body.id}`)).body).toMatchObject({ status: 'FIRMADA', integra: true });
+
+    const q = await perez.req('POST', `/patients/${id.p}/notes`, { sessionDate: today(), kind: 'ENTREVISTA_PSIQUIATRICA',
+      content: { motivo: 'Insomnio y ánimo bajo', exploracion_fisica: 'TA 110/70, FC 72, IMC 23', plan: 'Sertralina 50 mg; BH, QS, TSH' } });
+    expect(q.status, JSON.stringify(q.body)).toBe(201);
+    // Cambiar a una nota de sesión exige el contenido de la nueva plantilla
+    expect((await perez.req('PATCH', `/notes/${q.body.id}`, { kind: 'SEGUIMIENTO' })).status).toBe(400);
+    expect((await perez.req('PATCH', `/notes/${q.body.id}`, { kind: 'SEGUIMIENTO', content: { temas: 'Seguimiento' } })).status).toBe(200);
+  });
+
+  it('las pruebas de tercera generación se califican en el servidor', async () => {
+    const r = await ana.req('POST', `/patients/${id.p}/psychometrics`, { mode: 'CALIFICADA', instrument: 'SCSSF', administeredOn: today(),
+      answers: [1, 5, 5, 1, 5, 5, 5, 1, 1, 5, 1, 1] });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(r.body).toMatchObject({ puntaje: 5, severidad: 'Autocompasión alta' });
+    const d = await ana.req('POST', `/patients/${id.p}/psychometrics`, { mode: 'CALIFICADA', instrument: 'DASS21', administeredOn: today(),
+      answers: Array(21).fill(1) });
+    expect(d.body).toMatchObject({ puntaje: null, severidad: 'D: Moderada · A: Moderada · E: Normal' });
+    const list = (await perez.req('GET', `/patients/${id.p}/psychometrics`)).body.resultados;
+    const dass = list.find((x: any) => x.id === d.body.id);
+    expect(dass).toMatchObject({ tono: 'amber' });
+    expect(dass.subescalas).toEqual([{ name: 'Depresión', score: '14', severity: 'Moderada' },
+      { name: 'Ansiedad', score: '14', severity: 'Moderada' }, { name: 'Estrés', score: '14', severity: 'Normal' }]);
+    expect(list.find((x: any) => x.id === r.body.id)).toMatchObject({ puntaje: 5, minimo: 1, maximo: 5, tono: 'green' });
   });
 });

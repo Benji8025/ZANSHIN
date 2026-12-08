@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, ClipboardList, FilePen, FileText, Paperclip, PenLine, Plus, Trash2, TriangleAlert, Upload } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
@@ -12,12 +12,15 @@ import { ACCEPT, MAX_MB, kb, toBase64 } from '@/components/studies';
 interface Option { label: string; value: number }
 interface Band { max: number; label: string; tone: Tone }
 interface Instrument { code: string; name: string; description: string; instructions: string; items: { text: string; options: Option[] }[];
-  maxScore: number; bands: Band[]; reference: string }
+  category: 'TAMIZAJE' | 'TCC' | 'TERCERA_GENERACION'; population: string; minScore?: number; maxScore: number; bands?: Band[];
+  higherIsBetter?: boolean; aggregate?: 'SUMA' | 'PROMEDIO'; hasTotal?: boolean; reverse?: number[]; reference: string }
+const CATEGORY: Record<Instrument['category'], string> = {
+  TAMIZAJE: 'Tamizaje', TCC: 'Terapia cognitivo-conductual', TERCERA_GENERACION: 'Terapias de tercera generación (ACT, compasión, mindfulness)' };
 interface PFile { id: string; filename: string; mime_type: string; size_bytes: number; created_at: string }
 interface Result {
-  id: string; instrumento: string | null; nombre: string; fecha: string; puntaje: number | null; maximo: number | null;
+  id: string; instrumento: string | null; nombre: string; fecha: string; puntaje: number | null; minimo: number; maximo: number | null;
   severidad: string | null; tono: Tone | null; alertas: string[]; respuestas: number[] | null; notas: string | null;
-  subescalas: { name: string; score: string }[]; interpretacion: string | null; aplicadaPor: string; aplicadaPorId: string;
+  subescalas: { name: string; score: string; severity?: string }[]; interpretacion: string | null; aplicadaPor: string; aplicadaPorId: string;
   status: 'VALIDA' | 'ANULADA'; anulada: { en: string; por: string; motivo: string } | null; archivos: PFile[];
 }
 interface ReportRow { id: string; title: string; status: 'BORRADOR' | 'FIRMADA'; folio: string | null; signed_at: string | null;
@@ -42,7 +45,7 @@ export function EvaluationSection({ patientId }: { patientId: string }) {
   if (q.error || !q.data) return <Alert>{errorText(q.error)}</Alert>;
   const d = q.data;
   const valid = d.resultados.filter((r) => r.status === 'VALIDA');
-  const trends = (instruments.data ?? []).map((i) => ({ inst: i, points: valid.filter((r) => r.instrumento === i.code && r.puntaje !== null)
+  const trends = (instruments.data ?? []).filter((i) => i.hasTotal !== false).map((i) => ({ inst: i, points: valid.filter((r) => r.instrumento === i.code && r.puntaje !== null)
     .map((r) => ({ fecha: r.fecha, puntaje: r.puntaje!, severidad: r.severidad })).reverse() })).filter((t) => t.points.length >= 2);
 
   return (
@@ -51,7 +54,7 @@ export function EvaluationSection({ patientId }: { patientId: string }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-semibold text-slate-900">Pruebas psicométricas</h2>
-            <p className="text-sm text-slate-600">Las ve todo el equipo tratante. PHQ-9, GAD-7 y AUDIT se califican solas; otras pruebas se registran con su resultado.</p>
+            <p className="text-sm text-slate-600">Las ve todo el equipo tratante. Las del catálogo (tamizaje, TCC y tercera generación) las califica el sistema; otras pruebas se registran con su resultado.</p>
           </div>
           {d.puedeAplicar && <Button onClick={() => setModal('apply')}><ClipboardList className="size-4" />Registrar prueba</Button>}
         </div>
@@ -137,7 +140,7 @@ function ResultCard({ r, inst, canEdit, canVoid, onVoid, onChanged }:
       <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
         {r.puntaje !== null && (
           <p className="text-2xl font-semibold tabular-nums text-slate-900">{r.puntaje}
-            {r.maximo !== null && <span className="text-sm font-normal text-slate-500"> / {r.maximo}</span>}</p>
+            {r.maximo !== null && <span className="text-sm font-normal text-slate-500"> ({r.minimo}–{r.maximo})</span>}</p>
         )}
         <p className="text-xs text-slate-500">Aplicada el {fmtDay(r.fecha)} · {r.aplicadaPor}</p>
       </div>
@@ -145,7 +148,7 @@ function ResultCard({ r, inst, canEdit, canVoid, onVoid, onChanged }:
         <div className="mt-2"><Alert tone="amber"><TriangleAlert className="mr-1 inline size-4" />{r.alertas.join(' · ')}</Alert></div>
       )}
       {r.subescalas.length > 0 && (
-        <p className="mt-2 text-sm text-slate-700">{r.subescalas.map((s) => <span key={s.name} className="mr-3"><span className="text-slate-500">{s.name}:</span> {s.score}</span>)}</p>
+        <p className="mt-2 text-sm text-slate-700">{r.subescalas.map((s) => <span key={s.name} className="mr-3"><span className="text-slate-500">{s.name}:</span> {s.score}{s.severity ? ` (${s.severity})` : ''}</span>)}</p>
       )}
       {r.interpretacion && <p className="mt-2 whitespace-pre-wrap text-sm text-slate-800">{r.interpretacion}</p>}
       {r.notas && <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700"><span className="font-medium">Notas: </span>{r.notas}</p>}
@@ -186,26 +189,26 @@ function ResultCard({ r, inst, canEdit, canVoid, onVoid, onChanged }:
   );
 }
 
-/** Puntaje en el tiempo, sobre las bandas de severidad del instrumento. Una sola serie. */
+/** Puntaje en el tiempo, sobre las bandas del instrumento (si las tiene). Una sola serie. */
 function TrendChart({ inst, points }: { inst: Instrument; points: { fecha: string; puntaje: number; severidad: string | null }[] }) {
   const [hover, setHover] = useState<number | null>(null);
   const W = 520, H = 180, L = 32, R = 12, T = 10, B = 26;
+  const min = inst.minScore ?? 0, max = inst.maxScore;
   const x = (i: number) => L + (points.length === 1 ? 0 : (i * (W - L - R)) / (points.length - 1));
-  const y = (v: number) => T + (1 - v / inst.maxScore) * (H - T - B);
+  const y = (v: number) => T + (1 - (v - min) / (max - min)) * (H - T - B);
   const BAND: Record<Tone, string> = { green: '#ecfdf5', blue: '#eff6ff', amber: '#fffbeb', red: '#fef2f2', slate: '#f8fafc', violet: '#f5f3ff' };
-  let prev = -1;
+  const bands = (inst.bands ?? []).map((b, i, all) => ({ ...b, lo: i === 0 ? min : all[i - 1].max }));
   return (
     <div className="relative">
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`Evolución del puntaje de ${inst.name}`}>
-        {inst.bands.map((b) => {
-          const lo = prev + 1; prev = b.max;
-          return <g key={b.label}>
-            <rect x={L} width={W - L - R} y={y(Math.min(b.max + 1, inst.maxScore))} height={y(lo) - y(Math.min(b.max + 1, inst.maxScore))} fill={BAND[b.tone]} />
-            <text x={W - R - 4} y={y(Math.min(b.max + 1, inst.maxScore)) + 11} textAnchor="end" className="fill-slate-400 text-[9px]">{b.label}</text>
-          </g>;
-        })}
-        {[0, inst.maxScore].map((v) => <text key={v} x={L - 6} y={y(v) + 3} textAnchor="end" className="fill-slate-500 text-[10px]">{v}</text>)}
-        <line x1={L} x2={W - R} y1={y(0)} y2={y(0)} stroke="#cbd5e1" />
+        {bands.map((b) => (
+          <g key={b.label}>
+            <rect x={L} width={W - L - R} y={y(b.max)} height={y(b.lo) - y(b.max)} fill={BAND[b.tone]} />
+            <text x={W - R - 4} y={y(b.max) + 11} textAnchor="end" className="fill-slate-400 text-[9px]">{b.label}</text>
+          </g>
+        ))}
+        {[min, max].map((v) => <text key={v} x={L - 6} y={y(v) + 3} textAnchor="end" className="fill-slate-500 text-[10px]">{v}</text>)}
+        <line x1={L} x2={W - R} y1={y(min)} y2={y(min)} stroke="#cbd5e1" />
         <polyline fill="none" stroke="#0f766e" strokeWidth={2} strokeLinejoin="round" points={points.map((p, i) => `${x(i)},${y(p.puntaje)}`).join(' ')} />
         {points.map((p, i) => (
           <g key={i} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
@@ -217,10 +220,11 @@ function TrendChart({ inst, points }: { inst: Instrument; points: { fecha: strin
           </g>
         ))}
       </svg>
+      {inst.higherIsBetter && <p className="text-xs text-slate-500">En esta escala, un puntaje más alto es mejor.</p>}
       {hover !== null && (
         <div className="pointer-events-none absolute rounded-md border border-slate-200 bg-white px-2 py-1 text-xs shadow-sm"
           style={{ left: `${(x(hover) / W) * 100}%`, top: `${(y(points[hover].puntaje) / H) * 100}%`, transform: 'translate(-50%, -120%)' }}>
-          <p className="font-medium text-slate-900">{points[hover].puntaje} · {points[hover].severidad}</p>
+          <p className="font-medium text-slate-900">{points[hover].puntaje}{points[hover].severidad ? ` · ${points[hover].severidad}` : ''}</p>
           <p className="text-slate-500">{fmtDay(points[hover].fecha)}</p>
         </div>
       )}
@@ -237,9 +241,8 @@ function ApplyModal({ patientId, instruments, onClose, onDone }: { patientId: st
   const [subs, setSubs] = useState<{ name: string; score: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<{ puntaje: number; severidad: string; alertas: string[] } | null>(null);
+  const [done, setDone] = useState<{ puntaje: number | null; severidad: string | null; alertas: string[] } | null>(null);
   const inst = instruments.find((i) => i.code === code);
-  const total = useMemo(() => answers.reduce<number>((s, a) => s + (a ?? 0), 0), [answers]);
   const pending = inst ? inst.items.length - answers.filter((a) => a !== null && a !== undefined).length : 0;
 
   async function save() {
@@ -262,7 +265,8 @@ function ApplyModal({ patientId, instruments, onClose, onDone }: { patientId: st
   if (done) {
     return (
       <Modal open onClose={onClose} title="Prueba registrada" footer={<Button onClick={onClose}>Listo</Button>}>
-        <p className="text-sm text-slate-700">Puntaje: <span className="text-lg font-semibold">{done.puntaje}</span> · {done.severidad}</p>
+        <p className="text-sm text-slate-700">{done.puntaje !== null && <>Puntaje: <span className="text-lg font-semibold">{done.puntaje}</span></>}
+          {done.severidad && <>{done.puntaje !== null && ' · '}{done.severidad}</>}{done.puntaje === null && !done.severidad && 'Guardada.'}</p>
         {done.alertas.length > 0 && <Alert tone="amber"><TriangleAlert className="mr-1 inline size-4" />{done.alertas.join(' · ')}.
           Se avisó al equipo tratante. Valora el riesgo en esta misma sesión y regístralo en la nota.</Alert>}
       </Modal>
@@ -274,15 +278,19 @@ function ApplyModal({ patientId, instruments, onClose, onDone }: { patientId: st
       {error && <Alert>{error}</Alert>}
       <div className="flex flex-wrap gap-3">
         <Field label="Prueba">
-          <Select value={code} onChange={(e) => { setCode(e.target.value); setAnswers([]); }} className="w-80">
-            {instruments.map((i) => <option key={i.code} value={i.code}>{i.name}</option>)}
-            <option value="OTRA">Otra prueba (registrar resultado)</option>
+          <Select value={code} onChange={(e) => { setCode(e.target.value); setAnswers([]); }} className="w-96">
+            {(Object.keys(CATEGORY) as Instrument['category'][]).map((c) => (
+              <optgroup key={c} label={CATEGORY[c]}>
+                {instruments.filter((i) => i.category === c).map((i) => <option key={i.code} value={i.code}>{i.name}</option>)}
+              </optgroup>
+            ))}
+            <optgroup label="Otras"><option value="OTRA">Otra prueba (registrar resultado)</option></optgroup>
           </Select>
         </Field>
         <Field label="Fecha de aplicación"><Input type="date" className="w-44" value={date} max={localDate()} onChange={(e) => setDate(e.target.value)} /></Field>
       </div>
       {inst ? <>
-        <p className="text-sm text-slate-600">{inst.description}</p>
+        <p className="text-sm text-slate-600">{inst.description} <span className="text-slate-500">· Población: {inst.population}</span></p>
         <p className="rounded-md bg-slate-50 p-2 text-sm font-medium text-slate-800">{inst.instructions}</p>
         <ol className="space-y-3">
           {inst.items.map((it, i) => (
@@ -299,10 +307,11 @@ function ApplyModal({ patientId, instruments, onClose, onDone }: { patientId: st
             </li>
           ))}
         </ol>
-        <p className="text-sm text-slate-700">Puntaje: <span className="font-semibold tabular-nums">{total}</span> / {inst.maxScore}
-          {pending > 0 && <span className="text-slate-500"> · faltan {pending}</span>}</p>
+        <p className="text-sm text-slate-700">{pending > 0 ? <>Faltan {pending} respuesta(s).</> : <>Todas las respuestas capturadas.</>}
+          <span className="text-slate-500"> El puntaje{inst.reverse?.length ? ' (con reactivos inversos)' : ''}{inst.hasTotal === false ? ' por subescala' : ''} lo calcula el sistema al guardar.</span></p>
         <Field label="Notas (opcional)"><Textarea value={notes} maxLength={2000} onChange={(e) => setNotes(e.target.value)} /></Field>
         <p className="text-xs text-slate-500">Referencia: {inst.reference}</p>
+        <p className="text-xs text-slate-500">La redacción en español debe coincidir con la versión validada citada; si en tu práctica usas otra, regístrala como «Otra prueba».</p>
       </> : <>
         <p className="text-sm text-slate-600">Para pruebas con derechos de autor (BDI-II, MMPI-2, WAIS, etc.): aplica el protocolo oficial, registra aquí el resultado y adjunta el protocolo escaneado.</p>
         <div className="grid gap-3 sm:grid-cols-3">

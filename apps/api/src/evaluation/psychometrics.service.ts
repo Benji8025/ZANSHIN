@@ -15,7 +15,7 @@ import { createResultSchema, voidSchema } from './evaluation.schemas';
 interface ResultData {
   answers?: number[];
   notes?: string;
-  subscales?: { name: string; score: string }[];
+  subscales?: { name: string; score: string; severity?: string }[];
   interpretation?: string;
 }
 
@@ -54,10 +54,12 @@ export class PsychometricsService {
         resultados: rows.map((r) => {
           const data = JSON.parse(this.crypto.decrypt(r.data_enc, `psychometric:${r.id}`)) as ResultData;
           const inst = INSTRUMENTS[r.instrument];
+          let tone: string | null = null;
+          if (inst && data.answers) { try { tone = score(inst, data.answers).tone; } catch { /* instrumento cambió */ } }
           return {
             id: r.id, instrumento: r.instrument, nombre: r.instrument_name, fecha: r.administered_on,
-            puntaje: r.total_score === null ? null : Number(r.total_score), maximo: inst?.maxScore ?? null,
-            severidad: r.severity, tono: inst?.bands.find((b) => b.label === r.severity)?.tone ?? null,
+            puntaje: r.total_score === null ? null : Number(r.total_score), minimo: inst?.minScore ?? 0, maximo: inst?.maxScore ?? null,
+            severidad: r.severity, tono: tone,
             alertas: (r.flags as string[]).map((f) => FLAG_LABELS[f] ?? f),
             respuestas: data.answers ?? null, notas: data.notes ?? null, subescalas: data.subscales ?? [],
             interpretacion: data.interpretation ?? null, aplicadaPor: r.aplicada_por, aplicadaPorId: r.administered_by,
@@ -82,8 +84,11 @@ export class PsychometricsService {
       if (input.mode === 'CALIFICADA') {
         const inst = INSTRUMENTS[input.instrument];
         if (!inst) throw new BadRequestException('Instrumento desconocido');
-        try { ({ total, severity, flags } = score(inst, input.answers)); } catch (e) { throw new BadRequestException((e as Error).message); }
-        code = inst.code; name = inst.name.split(' · ')[0]; data = { answers: input.answers, notes: input.notes };
+        let scored;
+        try { scored = score(inst, input.answers); } catch (e) { throw new BadRequestException((e as Error).message); }
+        ({ total, severity, flags } = scored);
+        code = inst.code; name = inst.name.split(' · ')[0];
+        data = { answers: input.answers, notes: input.notes, subscales: scored.subscales.map((x) => ({ name: x.name, score: x.score, severity: x.severity })) };
       } else {
         code = 'OTRA'; name = input.instrumentName; total = input.totalScore ?? null; severity = input.classification ?? null;
         data = { subscales: input.subscales, interpretation: input.interpretation };

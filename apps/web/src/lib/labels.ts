@@ -1,3 +1,4 @@
+import { NOTE_KIND_LABEL } from '@clinica/permissions';
 export const PATIENT_STATUS: Record<string, { label: string; tone: Tone }> = {
   PENDIENTE_PRIMERA_VEZ: { label: 'Pendiente 1ª vez', tone: 'amber' },
   ACTIVO: { label: 'Activo', tone: 'green' },
@@ -114,18 +115,7 @@ export const SUMMARY_FIELDS: { key: string; label: string; hint?: string }[] = [
   { key: 'consumoSustancias', label: 'Consumo de sustancias' },
   { key: 'planTratamiento', label: 'Plan de tratamiento', hint: 'Objetivos y enfoque acordados por el equipo.' },
 ];
-export const NOTE_KIND: Record<string, string> = {
-  PRIMERA_VEZ: 'Primera vez', SEGUIMIENTO: 'Seguimiento', INTERCONSULTA: 'Interconsulta',
-  CRISIS: 'Intervención en crisis', CIERRE: 'Cierre / alta', OTRA: 'Otra',
-};
-/** Plantilla de la nota de sesión. */
-export const NOTE_FIELDS: { key: 'temas' | 'observaciones' | 'intervencion' | 'plan' | 'riesgo'; label: string; hint: string }[] = [
-  { key: 'temas', label: 'Temas y motivo de la sesión', hint: 'Lo que trajo el paciente y lo que se trabajó.' },
-  { key: 'observaciones', label: 'Observaciones / examen mental', hint: 'Apariencia, afecto, pensamiento, juicio.' },
-  { key: 'intervencion', label: 'Intervenciones', hint: 'Técnicas y abordaje utilizados.' },
-  { key: 'plan', label: 'Acuerdos, tareas y plan', hint: 'Lo acordado para la siguiente sesión.' },
-  { key: 'riesgo', label: 'Valoración de riesgo', hint: 'Ideación, conductas de riesgo, factores protectores.' },
-];
+export const NOTE_KIND: Record<string, string> = NOTE_KIND_LABEL;
 export const SHARE_STATUS: Record<string, { label: string; tone: Tone }> = {
   SOLICITADA: { label: 'Solicitada', tone: 'amber' },
   PROPUESTA: { label: 'Por aprobar', tone: 'blue' },
