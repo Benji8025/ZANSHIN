@@ -211,7 +211,8 @@ export class AppointmentsService {
     if (keep) await db.query(`SELECT set_config('app.deposit_waive', 'off', true)`);
     await db.query(
       `INSERT INTO appointment_status_history (clinic_id, appointment_id, from_status, to_status, reason, changed_by)
-       VALUES ($1,$2,$3,$4,$5,$6)`, [actor.clinicId, id, cur.status, status, reason ?? null, actor.userId]);
+       VALUES ($1,$2,$3,$4,$5,$6)`, [actor.clinicId, id, cur.status, status,
+        keep ? `${reason} · Urgencia o emergencia: el anticipo se abona a la siguiente cita`.slice(0, 500) : reason ?? null, actor.userId]);
     // Primera asistencia: el paciente pasa de "pendiente de primera vez" a "activo".
     if (status === 'ASISTIO') {
       const { rows: [p] } = await db.query(

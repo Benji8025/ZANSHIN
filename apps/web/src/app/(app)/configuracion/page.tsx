@@ -330,7 +330,7 @@ function BillingSettings() {
           <Input type="number" min={0} max={100} step={5} className="w-32" value={d.deposit} onChange={(e) => set({ deposit: e.target.value })} />
         </Field>
         <Field label="Aviso mínimo para cancelar (horas)"
-          hint="Si el paciente cancela con al menos este aviso, el anticipo se abona a su siguiente cita. Con menos aviso se retiene como multa (Recepción puede perdonarlo si canceló la clínica). Si no asiste, se aplica al cargo de inasistencia.">
+          hint="Si el paciente cancela con al menos este aviso, el anticipo se abona a su siguiente cita. Con menos aviso se retiene solo el anticipo como multa, salvo urgencia o emergencia (a valoración de Recepción y Dirección). Si no asiste, se aplica al cargo de inasistencia.">
           <Input type="number" min={0} max={168} step={1} className="w-32" value={d.notice} onChange={(e) => set({ notice: e.target.value })} />
         </Field>
         <Field label="Datos para pagar el anticipo" hint="Aparecen en la página de confirmación del paciente y en el mensaje que copia Recepción. Por ejemplo: banco, CLABE y titular, o liga de pago con tarjeta.">

@@ -244,7 +244,7 @@ export function AppointmentModal({ appointment, onClose, onChanged }: { appointm
             <div className="space-y-1 text-sm text-red-900">
               <p>Faltan menos de {a.anticipo!.aviso_horas} h: el anticipo de {money(paidDeposit)} <b>se retiene como multa</b>.</p>
               <label className="flex items-center gap-2"><input type="checkbox" checked={keepDeposit} onChange={(e) => setKeepDeposit(e.target.checked)} />
-                Canceló la clínica o hay causa justificada: abonar el anticipo a la siguiente cita</label>
+                Urgencia o emergencia (a valoración de Recepción y Dirección) o canceló la clínica: abonar el anticipo a la siguiente cita</label>
             </div>
           ) : <p className="text-sm text-slate-700">Avisó con tiempo: el anticipo de {money(paidDeposit)} se abona a su siguiente cita.</p>)}
           <div className="flex justify-end gap-2">

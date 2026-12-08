@@ -46,7 +46,7 @@ describe('configuración', () => {
     expect((await rec.req('PUT', '/billing/settings', { noShowFeePct: 150, depositPct: 50 })).status).toBe(403);
     const r = await t.director.req('PUT', '/billing/settings', { noShowFeePct: 150, depositPct: 50, paymentInstructions: 'Transferencia a CLABE 012345678901234567' });
     expect(r.status, JSON.stringify(r.body)).toBe(200);
-    expect(r.body).toEqual({ noShowFeePct: 150, depositPct: 50, cancelNoticeHours: 24, paymentInstructions: 'Transferencia a CLABE 012345678901234567' });
+    expect(r.body).toEqual({ noShowFeePct: 150, depositPct: 50, cancelNoticeHours: 8, paymentInstructions: 'Transferencia a CLABE 012345678901234567' });
     // Sin mandar los campos nuevos no se borran
     expect((await t.director.req('PUT', '/billing/settings', { noShowFeePct: 150 })).body.depositPct).toBe(50);
   });
@@ -55,7 +55,7 @@ describe('configuración', () => {
 describe('anticipo de la cita', () => {
   it('Recepción ve cuánto falta; los clínicos no ven montos', async () => {
     id.a1 = await appt(id.carla, 5);
-    expect((await listed(rec, id.a1)).anticipo).toEqual({ pct: 50, requerido: 450, pagado: 0, paquete: false, aviso_horas: 24 });
+    expect((await listed(rec, id.a1)).anticipo).toEqual({ pct: 50, requerido: 450, pagado: 0, paquete: false, aviso_horas: 8 });
     expect((await listed(ana, id.a1)).anticipo).toBeNull();
     const p = await rec.req('GET', '/billing/deposits-pending?days=3');
     expect(p.status).toBe(200);
@@ -124,10 +124,10 @@ describe('si la cita no se realiza', () => {
   const mk = (firstName: string, phone: string) => rec.req('POST', '/patients', { sex: 'F', birthDate: '1991-01-01', assignTo: [id.ana], firstName, lastName: 'Prueba', phone })
     .then((r) => r.body.id as string);
 
-  it('aviso mínimo configurable (24 h por omisión)', async () => {
-    expect((await t.director.req('GET', '/billing/settings')).body.cancelNoticeHours).toBe(24);
+  it('aviso mínimo configurable (8 h por omisión)', async () => {
+    expect((await t.director.req('GET', '/billing/settings')).body.cancelNoticeHours).toBe(8);
     expect((await t.director.req('PUT', '/billing/settings', { noShowFeePct: 150, cancelNoticeHours: 200 })).status).toBe(400);
-    expect((await listed(rec, id.a1)).anticipo.aviso_horas).toBe(24);
+    expect((await listed(rec, id.a1)).anticipo.aviso_horas).toBe(8);
   });
 
   it('cancela con tiempo: el anticipo se abona a la siguiente cita', async () => {
@@ -163,11 +163,11 @@ describe('si la cita no se realiza', () => {
     const acct = await balance(id.hugo);
     expect(acct.balance).toBe(0);
     expect(acct.charges).toEqual([expect.objectContaining({ kind: 'OTRO', amount: 450, pending: 0,
-      description: 'Cancelación con menos de 24 h: se retiene el anticipo como multa' })]);
+      description: 'Cancelación con menos de 8 h: se retiene el anticipo como multa' })]);
     // Recepción la perdona (canceló la clínica): no hay cargo y el anticipo espera la siguiente cita
     const late2 = await appt(id.hugo, 2);
     expect((await pay(id.hugo, late2)).status).toBe(201);
-    expect((await cancel(rec, late2, { reason: 'La psicóloga se enfermó', keepDeposit: true })).status).toBe(201);
+    expect((await cancel(rec, late2, { reason: 'Urgencia médica del paciente', keepDeposit: true })).status).toBe(201);
     expect((await balance(id.hugo)).balance).toBe(-450);
     const next = await appt(id.hugo, 100);
     expect(await deposit(next)).toBe(450);
@@ -188,7 +188,7 @@ describe('si la cita no se realiza', () => {
 
   it('la página pública explica qué pasa con el anticipo si cancela', async () => {
     const r = await anon.req('GET', `/public/reminders/${outbox.find((m) => m.to === '525544445555')!.linkSuffix}`);
-    expect(r.body.depositPolicy).toEqual({ paid: 450, noticeHours: 24, late: true });
+    expect(r.body.depositPolicy).toEqual({ paid: 450, noticeHours: 8, late: true });
   });
 });
 
