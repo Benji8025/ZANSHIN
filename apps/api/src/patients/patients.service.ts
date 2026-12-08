@@ -13,7 +13,7 @@ const isFrontDesk = (a: Actor) => a.roles.includes('DIRECCION') || a.roles.inclu
 /** Base de acceso que se registra en la bitácora al consultar un paciente. */
 export const accessBasis = (a: Actor, readOnly = false) =>
   a.roles.includes('DIRECCION') ? 'DIRECCION' : a.roles.includes('RECEPCION') ? 'RECEPCION'
-    : readOnly ? 'EQUIPO_TRATANTE_ALTA' : 'EQUIPO_TRATANTE';
+    : readOnly ? 'EQUIPO_TRATANTE_ANTERIOR' : 'EQUIPO_TRATANTE';
 
 const PATIENT_COLUMNS = `
   p.id, p.first_name, p.last_name, p.second_last_name, p.preferred_name, p.birth_date,
@@ -142,7 +142,7 @@ export class PatientsService {
   async assertCanEdit(db: Db, id: string) {
     const current = await this.load(db, id);
     if (current.acceso === 'SOLO_LECTURA') {
-      throw new ForbiddenException('El paciente fue dado de alta: su expediente es de solo lectura para ti');
+      throw new ForbiddenException('El paciente fue dado de alta o de baja: su expediente es de solo lectura para ti');
     }
     return current;
   }

@@ -238,6 +238,17 @@ describe('status de citas y alta', () => {
     expect((await ana.req('GET', `/patients/${id.carla}`)).body.acceso).toBe('EDICION');
   });
 
+  it('con una baja también queda en solo lectura', async () => {
+    const p = (await ana.req('GET', `/patients/${id.carla}`)).body;
+    const assignment = p.equipo_tratante.find((e: any) => e.profesionalId === id.ana);
+    const r = await ana.req('POST', `/assignments/${assignment.id}/status`, { status: 'BAJA', reason: 'Dejó de asistir' });
+    expect(r.body).toEqual({ ok: true, asignacionCerrada: true });
+    const after = await ana.req('GET', `/patients/${id.carla}`);
+    expect(after.status).toBe(200);
+    expect(after.body.acceso).toBe('SOLO_LECTURA');
+    expect((await ana.req('POST', `/patients/${id.carla}/status`, { status: 'ACTIVO', reason: 'Intento' })).status).toBe(403);
+  });
+
   it('el alta global cierra todas las asignaciones y deja el expediente en solo lectura para todo el equipo', async () => {
     // Diego lo atiende el Dr. Pérez; Recepción agrega también a Luis.
     await rec.req('POST', `/patients/${id.diego}/assignments`, { professionalId: id.luis });
@@ -260,7 +271,7 @@ describe('status de citas y alta', () => {
     const { body } = await t.director.req('GET', `/audit?patientId=${id.carla}&action=VIEW`);
     const bases = new Set(body.items.map((i: any) => i.access_basis));
     expect(bases).toContain('EQUIPO_TRATANTE');
-    expect(bases).toContain('EQUIPO_TRATANTE_ALTA');
+    expect(bases).toContain('EQUIPO_TRATANTE_ANTERIOR');
     expect(bases).toContain('RECEPCION');
     expect((await t.director.req('GET', '/audit/verify')).body.integra).toBe(true);
   });

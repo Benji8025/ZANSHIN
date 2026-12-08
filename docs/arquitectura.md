@@ -16,7 +16,7 @@ Documento vivo. Cada decisión lleva fecha y motivo.
 | D8 | Presupuesto | Infraestructura **gratuita o casi gratuita** (ver §3). |
 | D9 | Alcance | Se agregan **cobros, facturación CFDI 4.0 y videollamada** (5–6 llamadas simultáneas). |
 | D10 | Facturación | Factura **solo la clínica**, con **un RFC de persona moral** (aún en trámite). El módulo CFDI se configura con un emisor único; el RFC y el certificado (CSD) se cargan cuando existan. |
-| D11 | Acceso tras el alta | Cuando un paciente es **dado de alta**, su expediente queda en **solo lectura** para los profesionales que lo atendían. Un **alta global** cierra todas las asignaciones; si el paciente regresa, una nueva asignación devuelve el acceso de edición. Una **baja** no conserva acceso. |
+| D11 | Acceso tras alta o baja | Cuando un paciente es **dado de alta o de baja**, su expediente queda en **solo lectura** para los profesionales que lo atendían. Un **alta global** cierra todas las asignaciones; si el paciente regresa, una nueva asignación devuelve el acceso de edición. |
 
 ## 2. Stack
 
@@ -137,10 +137,9 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
 - **Reprogramar** una cita confirmada la regresa a "programada", para que se vuelva a confirmar.
 - La **primera asistencia** cambia al paciente de "pendiente de primera vez" a "activo".
 - Si Recepción agenda con un profesional que aún no atiende al paciente, **lo asigna automáticamente** al equipo tratante. Un profesional solo agenda a sus propios pacientes.
-- Al dar **alta** en una asignación, esta se cierra y el profesional conserva el expediente en **solo lectura** (D11).
+- Al dar **alta o baja** en una asignación, esta se cierra y el profesional conserva el expediente en **solo lectura** (D11).
   - La API marca cada paciente con `acceso: EDICION | SOLO_LECTURA`.
-  - La bitácora registra esas consultas como `EQUIPO_TRATANTE_ALTA`.
-- Con una **baja**, la asignación se cierra y el profesional deja de ver al paciente.
+  - La bitácora registra esas consultas como `EQUIPO_TRATANTE_ANTERIOR`.
 - El **alta global** (status del paciente = ALTA) cierra todas las asignaciones abiertas con alta. Un clínico solo puede darla si es el único que atiende al paciente; si no, la da Recepción.
 - **Recordatorios** (D6): a un adulto se le escribe a él; a un menor, solo a sus tutores marcados como "recibe recordatorios". El mensaje lleva únicamente datos administrativos.
 - **Datos administrativos vs. clínicos:** los clínicos solo pueden cambiar el **status** de sus pacientes. Un trigger en la base impide que modifiquen datos administrativos aunque la API tuviera un error.

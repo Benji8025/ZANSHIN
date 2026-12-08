@@ -1,9 +1,8 @@
 -- =====================================================================
--- 0003 · Expediente en solo lectura tras el alta (decisión D11)
--- Un profesional cuya asignación terminó en ALTA conserva acceso de
--- LECTURA al paciente. No puede modificar nada; si el paciente regresa,
+-- 0003 · Expediente en solo lectura tras el alta o la baja (decisión D11)
+-- Un profesional cuya asignación terminó en ALTA o BAJA conserva acceso
+-- de LECTURA al paciente. No puede modificar nada; si el paciente regresa,
 -- una nueva asignación le devuelve el acceso de edición.
--- Una BAJA no conserva acceso.
 -- =====================================================================
 
 CREATE FUNCTION app_is_former_care_team(p_patient uuid) RETURNS boolean
@@ -15,11 +14,11 @@ $$
        AND professional_id = app_user_id()
        AND clinic_id = app_clinic_id()
        AND ended_on IS NOT NULL
-       AND status = 'ALTA'
+       AND status IN ('ALTA', 'BAJA')
   )
 $$;
 
--- Lectura: equipo tratante actual o anterior con alta. Escritura: solo actual.
+-- Lectura: equipo tratante actual o anterior (alta o baja). Escritura: solo actual.
 CREATE FUNCTION app_can_read_patient(p_patient uuid) RETURNS boolean
 LANGUAGE sql STABLE AS
 $$ SELECT app_is_care_team(p_patient) OR app_is_former_care_team(p_patient) $$;

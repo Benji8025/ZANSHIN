@@ -95,7 +95,7 @@ test('el profesional no ve recordatorios de citas ajenas', async () => {
   assert.equal(n2, 1);
 });
 
-test('tras el ALTA el profesional lee al paciente pero no lo modifica; tras una BAJA no lo ve', async () => {
+test('tras el ALTA o la BAJA el profesional lee al paciente pero no lo modifica', async () => {
   await t.owner.query(`UPDATE care_assignments SET status='ALTA', ended_on=current_date WHERE id=$1`, [ids.a1]);
   const seen = await t.asApp(ctx(ids.psi1, 'PSICOLOGIA'), c => c.query('SELECT id FROM patients').then(r => r.rows));
   assert.deepEqual(seen.map(r => r.id), [ids.p1]);
@@ -108,6 +108,13 @@ test('tras el ALTA el profesional lee al paciente pero no lo modifica; tras una 
     /row-level security/);
 
   await t.owner.query(`UPDATE care_assignments SET status='BAJA' WHERE id=$1`, [ids.a1]);
-  const none = await t.asApp(ctx(ids.psi1, 'PSICOLOGIA'), c => c.query('SELECT 1 FROM patients').then(r => r.rowCount));
-  assert.equal(none, 0);
+  const afterBaja = await t.asApp(ctx(ids.psi1, 'PSICOLOGIA'), c => c.query('SELECT id FROM patients').then(r => r.rows));
+  assert.deepEqual(afterBaja.map(r => r.id), [ids.p1]);
+  const m = await t.asApp(ctx(ids.psi1, 'PSICOLOGIA'),
+    c => c.query(`UPDATE patients SET global_status='ACTIVO' WHERE id=$1`, [ids.p1]).then(r => r.rowCount));
+  assert.equal(m, 0);
+
+  // Una asignación abierta (en pausa) no es "anterior": sigue con acceso normal; sin asignación, nada.
+  const never = await t.asApp(ctx(ids.psi2, 'PSICOLOGIA'), c => c.query('SELECT id FROM patients WHERE id=$1', [ids.p1]).then(r => r.rowCount));
+  assert.equal(never, 0);
 });
