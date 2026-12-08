@@ -56,6 +56,8 @@ export const AUDIT_ACTION: Record<string, string> = {
   PACKAGE_SOLD: 'Vendió paquete', PACKAGE_CANCELLED: 'Canceló paquete', PAYMENT_RECEIVED: 'Registró pago', PAYMENT_VOIDED: 'Anuló pago',
   RECEIPT_PRINTED: 'Imprimió recibo', CASH_OPENED: 'Abrió caja', CASH_CLOSED: 'Hizo corte de caja',
   BILLING_SETTINGS_UPDATED: 'Cambió política de cobro',
+  REMINDER_CONFIRMED: 'Confirmó cita desde el recordatorio', REMINDER_CANCELLED: 'Canceló cita desde el recordatorio',
+  REMINDER_SETTINGS_UPDATED: 'Cambió recordatorios automáticos',
 };
 
 export type Tone = 'slate' | 'green' | 'blue' | 'amber' | 'red' | 'violet';

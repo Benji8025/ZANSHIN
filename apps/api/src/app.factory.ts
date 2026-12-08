@@ -17,6 +17,7 @@ export async function createApp(config: AppConfig): Promise<NestFastifyApplicati
   });
   const app = await NestFactory.create<NestFastifyApplication>(AppModule.forRoot(config), adapter, {
     logger: process.env.NODE_ENV === 'test' ? false : ['error', 'warn', 'log'],
+    rawBody: true,   // la firma de los webhooks de WhatsApp se calcula sobre el cuerpo exacto
   });
   await app.register(fastifyCookie);
   app.useGlobalFilters(new AppExceptionFilter());

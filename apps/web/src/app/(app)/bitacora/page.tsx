@@ -14,7 +14,7 @@ interface Entry {
 }
 const ENTITY: Record<string, string> = {
   patient: 'Paciente', patients: 'Paciente', user: 'Usuario', users: 'Usuario', user_roles: 'Roles', professional_profiles: 'Perfil profesional',
-  care_assignments: 'Equipo tratante', patient_guardians: 'Tutor', appointments: 'Cita', reminders: 'Recordatorio',
+  care_assignments: 'Equipo tratante', patient_guardians: 'Tutor', appointments: 'Cita', reminders: 'Recordatorio', reminder: 'Recordatorio',
   work_schedules: 'Horario', schedule_blocks: 'Bloqueo', rooms: 'Consultorio', service_types: 'Servicio', message_templates: 'Plantilla',
   audit_log: 'Bitácora', session: 'Sesión',
   clinical_summary: 'Ficha clínica', clinical_summaries: 'Ficha clínica', diagnoses: 'Diagnóstico', clinical_note: 'Nota de sesión',

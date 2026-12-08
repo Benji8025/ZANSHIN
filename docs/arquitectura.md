@@ -127,7 +127,7 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
 | 2 | Capa clínica compartida, notas con plantilla (firma y adendas), cifrado de notas, flujo de compartición (D4) | ✅ API y pantallas |
 | 3 | Psiquiatría: recetas con folio, PDF y verificación por QR, medicamentos activos, estudios médicos con resultados y archivos cifrados | ✅ API y pantallas |
 | 4 | Pruebas psicométricas, evaluación psicológica, cartas de status y alta (D3), consentimientos con firma | ✅ API y pantallas |
-| 5 | Cobros y caja, CFDI, videollamada Jitsi, recordatorios automáticos por WhatsApp y correo, tableros | 🟡 Cobros y caja (5a) y videollamada (5b) hechos |
+| 5 | Cobros y caja, CFDI, videollamada Jitsi, recordatorios automáticos por WhatsApp y correo, tableros | 🟡 Cobros y caja (5a), videollamada (5b) y recordatorios automáticos (5c) hechos |
 | 6 | Despliegue endurecido, respaldos probados, pentest, derechos ARCO | |
 
 ## 5. Reglas de la agenda (Fase 1)
@@ -276,3 +276,28 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
 - **Cámara y micrófono:** el navegador solo los concede a las páginas de sala y al dominio de Jitsi. En el resto del sistema siguen bloqueados.
 - **Bitácora:** se registra cuando el profesional entra, cuando se genera un enlace y cuando el paciente entra (sin usuario).
 - Enviar el enlace por WhatsApp o correo es parte de los recordatorios automáticos (5c).
+
+## 11. Recordatorios automáticos (Fase 5c)
+
+- **Quién lo activa:** Dirección, en Configuración → Mensajes, y elige cuántas horas antes salen (de 2 a 72; 24 por omisión). Viene desactivado.
+- **Cómo corre:** un proceso dentro de la API revisa cada `REMINDER_INTERVAL_SECONDS` (300 por omisión). Con `REMINDER_WORKER=off` no corre; sirve para tener varias instancias y dejarlo en una sola, aunque `FOR UPDATE SKIP LOCKED` ya evita envíos dobles.
+- **Usuario «Sistema (automático)»:** uno por clínica, sin contraseña ni acceso, con permisos de Recepción. Las confirmaciones y cancelaciones quedan a su nombre en el historial de la cita y en la bitácora. No aparece en Usuarios.
+- **Qué se encola:**
+  - Citas programadas o confirmadas que empiezan entre 30 minutos y N horas después.
+  - Un mensaje por destinatario: el paciente adulto, o los tutores que reciben recordatorios si es menor.
+  - Si Recepción mandó uno a mano en los últimos 3 días, no se repite.
+  - El canal es el preferido del paciente (WhatsApp o correo); si no hay dato, el otro. SMS y llamada no se automatizan.
+  - Sin celular ni correo válidos, el recordatorio queda **Falló** y Recepción recibe un aviso para llamar.
+- **Reintentos:** si el proveedor falla, se reintenta a los 10 y 20 minutos; a la tercera queda **Falló** y se avisa a Recepción. Si la cita ya no está vigente al enviar, no se manda.
+- **Enlace personal:** cada recordatorio lleva un código de un solo destinatario (`/confirmar/<código>`). En la base solo se guarda su hash y una copia cifrada para poder enviarlo; el texto guardado lleva un marcador, no el enlace.
+  - El paciente o tutor ve la cita (sin datos clínicos ni el nombre completo) y puede **confirmar** o **avisar que no podrá asistir**. Cancelar libera el horario y avisa al profesional y a Recepción.
+  - En citas en línea, el mismo código abre la sala de videollamada (`/sala/<código>`).
+- **WhatsApp (Cloud API de Meta):**
+  - Se necesita una cuenta de WhatsApp Business y una plantilla aprobada por Meta llamada `WHATSAPP_TEMPLATE` (por omisión `recordatorio_cita`, idioma `es_MX`), categoría «Utilidad».
+  - Cuerpo con 7 parámetros, en este orden: destinatario, paciente, profesional, fecha, hora, modalidad, clínica. Ejemplo: «Hola {{1}}, te recordamos la cita de {{2}} con {{3}} el {{4}} a las {{5}} ({{6}}) en {{7}}.»
+  - Botones: respuesta rápida «Confirmo» (carga `CONFIRMAR`), respuesta rápida «No podré asistir» (carga `CANCELAR`) y un botón de URL `https://<dominio>/confirmar/{{1}}`.
+  - Webhook: `https://<api>/webhooks/whatsapp` con `WHATSAPP_VERIFY_TOKEN`; se valida la firma con `WHATSAPP_APP_SECRET`. Registra entregado y leído, y aplica los botones.
+  - El texto que la clínica edita en Configuración se usa en el correo y en los envíos manuales; el de WhatsApp automático es el de la plantilla aprobada.
+- **Correo:** Brevo (300 correos diarios gratis) con `BREVO_API_KEY`, `EMAIL_FROM` y `EMAIL_FROM_NAME`. El remitente debe estar verificado en Brevo.
+- **Modo simulado:** con `MESSAGING_DRIVER=simulado` (por omisión) nada sale a internet; sirve para desarrollo y pruebas.
+- **Bitácora:** cambios de configuración y cada confirmación o cancelación desde el recordatorio.

@@ -38,7 +38,7 @@ export default function SettingsPage() {
       {tab === 'clinica' && <ClinicData />}
       {tab === 'consultorios' && <Rooms />}
       {tab === 'servicios' && <><Services />{can('settings:manage') && <div className="mt-4"><BillingSettings /></div>}</>}
-      {tab === 'mensajes' && <Templates />}
+      {tab === 'mensajes' && <>{can('settings:manage') && <div className="mb-4"><AutoReminderSettings /></div>}<Templates /></>}
       {tab === 'cartas' && <LetterTemplates />}
       {tab === 'consentimientos' && <ConsentTemplates />}
     </>
@@ -319,6 +319,53 @@ function BillingSettings() {
   );
 }
 
+interface AutoSettings { enabled: boolean; hoursBefore: number; mode: 'simulado' | 'real'; channels: { WHATSAPP: boolean; EMAIL: boolean } }
+
+function AutoReminderSettings() {
+  const q = useQuery<AutoSettings>({ queryKey: ['reminder-settings'], queryFn: () => api('/reminders/settings') });
+  const [draft, setDraft] = useState<{ enabled: boolean; hours: string } | null>(null);
+  const [msg, setMsg] = useState<{ tone: 'red' | 'green'; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (!q.data) return null;
+  const d = draft ?? { enabled: q.data.enabled, hours: String(q.data.hoursBefore) };
+  const ch = q.data.channels;
+  async function runNow() {
+    setBusy(true); setMsg(null);
+    try {
+      const r = await api<{ queued: number; sent: number; failed: number }>('/reminders/run', { method: 'POST' });
+      setMsg({ tone: 'green', text: `Listo: ${r.queued} nuevos en cola, ${r.sent} enviados, ${r.failed} fallidos.` });
+    } catch (e) { setMsg({ tone: 'red', text: errorText(e) }); } finally { setBusy(false); }
+  }
+  return (
+    <Card title="Recordatorios automáticos">
+      <p className="mb-3 text-sm text-slate-600">
+        El sistema manda un recordatorio por WhatsApp o correo (según el canal preferido del paciente; a los menores, a sus tutores)
+        con un enlace para confirmar o avisar que no podrá asistir. Si Recepción ya mandó uno a mano, no se repite.
+      </p>
+      <p className="mb-3 text-sm text-slate-700">
+        Canales en el servidor: WhatsApp {ch.WHATSAPP ? '✓' : '✗'} · Correo {ch.EMAIL ? '✓' : '✗'}
+        {q.data.mode === 'simulado' && <> · <strong>Modo de prueba</strong>: los mensajes no salen a internet.</>}
+      </p>
+      <form className="flex flex-wrap items-end gap-4" onSubmit={async (e) => {
+        e.preventDefault(); setMsg(null); setBusy(true);
+        try { await api('/reminders/settings', { method: 'PUT', body: { enabled: d.enabled, hoursBefore: Number(d.hours) } }); await q.refetch(); setDraft(null);
+          setMsg({ tone: 'green', text: d.enabled ? 'Guardado. Los recordatorios saldrán solos.' : 'Guardado. Los recordatorios automáticos quedaron desactivados.' }); }
+        catch (err) { setMsg({ tone: 'red', text: errorText(err) }); } finally { setBusy(false); } }}>
+        <label className="flex items-center gap-2 pb-2 text-sm">
+          <input type="checkbox" className="size-4 accent-teal-700" checked={d.enabled} onChange={(e) => setDraft({ ...d, enabled: e.target.checked })} />
+          Activar
+        </label>
+        <Field label="Horas antes de la cita" hint="Entre 2 y 72.">
+          <Input type="number" min={2} max={72} className="w-28" value={d.hours} onChange={(e) => setDraft({ ...d, hours: e.target.value })} />
+        </Field>
+        <Button loading={busy}>Guardar</Button>
+        {q.data.enabled && <Button type="button" variant="secondary" disabled={busy} onClick={runNow}>Revisar y enviar ahora</Button>}
+      </form>
+      {msg && <div className="mt-3"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
+    </Card>
+  );
+}
+
 function Templates() {
   const qc = useQueryClient();
   const templates = useQuery<{ id: string; code: string; channel: string; body: string; active: boolean }[]>({
@@ -326,7 +373,7 @@ function Templates() {
   return (
     <div className="space-y-4">
       <Alert tone="blue">
-        Variables disponibles: {'{{destinatario}} {{paciente}} {{profesional}} {{fecha}} {{hora}} {{modalidad}} {{clinica}}'}.
+        Variables disponibles: {'{{destinatario}} {{paciente}} {{profesional}} {{fecha}} {{hora}} {{modalidad}} {{clinica}} {{enlace_confirmacion}}'}. El enlace solo se llena en los recordatorios automáticos; si no lo pones, se agrega al final.
         No incluyas información clínica en los mensajes.
       </Alert>
       {templates.isLoading ? <Spinner /> : templates.data?.map((t) => (

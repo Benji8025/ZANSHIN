@@ -57,6 +57,7 @@ export async function startTestApp(name: string, env: Record<string, string> = {
     DATABASE_URL: url('clinica_app', 'e2e-app-pw'),
     MASTER_KEY_V1: randomBytes(32).toString('base64'),
     COOKIE_SECURE: 'false',
+    REMINDER_WORKER: 'off',
     ...env,
   }));
   await app.init();

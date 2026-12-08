@@ -101,3 +101,8 @@ Las pruebas crean y borran bases de datos temporales.
 | GET | `/appointments/:id/video` (sala y JWT de moderador; ventana de 30 min antes a 60 min después) | solo el profesional de la cita |
 | POST | `/appointments/:id/video/guest-link` (enlace personal del paciente; generar otro invalida el anterior) | Recepción, Dirección o el profesional de la cita |
 | GET | `/public/video/:code` (estado de la sala y JWT de invitado; 15 min antes a 30 min después) | público, con el enlace |
+| GET | `/reminders/settings` (recordatorios automáticos: activo, horas antes, modo y canales del servidor) | Recepción y Dirección |
+| PUT | `/reminders/settings` | Dirección |
+| POST | `/reminders/run` (una vuelta del envío automático en ese momento) | Dirección |
+| GET/POST | `/public/reminders/:token` (ver la cita y confirmar o cancelar desde el enlace del recordatorio) | público, con el enlace |
+| GET/POST | `/webhooks/whatsapp` (verificación de Meta, estados de entrega y botones; exige firma `X-Hub-Signature-256`) | Meta |

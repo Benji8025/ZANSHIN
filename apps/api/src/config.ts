@@ -14,6 +14,19 @@ const schema = z.object({
   JITSI_DOMAIN: z.string().regex(/^[a-z0-9.-]+(:\d+)?$/i, 'Solo el dominio, sin https://').optional(),
   JITSI_APP_ID: z.string().min(1).optional(),
   JITSI_APP_SECRET: z.string().min(32, 'Usa un secreto de al menos 32 caracteres').optional(),
+  // Recordatorios automáticos. «simulado» no envía nada a internet (desarrollo y pruebas).
+  MESSAGING_DRIVER: z.enum(['simulado', 'real']).default('simulado'),
+  REMINDER_WORKER: z.enum(['on', 'off']).default('on'),
+  REMINDER_INTERVAL_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
+  WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
+  WHATSAPP_TOKEN: z.string().optional(),
+  WHATSAPP_TEMPLATE: z.string().default('recordatorio_cita'),
+  WHATSAPP_TEMPLATE_LANG: z.string().default('es_MX'),
+  WHATSAPP_APP_SECRET: z.string().optional(),       // firma de los webhooks (X-Hub-Signature-256)
+  WHATSAPP_VERIFY_TOKEN: z.string().optional(),     // alta del webhook en Meta
+  BREVO_API_KEY: z.string().optional(),
+  EMAIL_FROM: z.email().optional(),
+  EMAIL_FROM_NAME: z.string().default('Recordatorios'),
 });
 
 export type AppConfig = z.infer<typeof schema>;

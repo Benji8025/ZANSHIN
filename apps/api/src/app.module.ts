@@ -41,6 +41,9 @@ import { BillingService } from './billing/billing.service';
 import { BillingController } from './billing/billing.controller';
 import { VideoService } from './video/video.service';
 import { VideoController } from './video/video.controller';
+import { MessagingService } from './messaging/messaging.service';
+import { AutoRemindersService } from './reminders/auto-reminders.service';
+import { AutoRemindersController } from './reminders/auto-reminders.controller';
 
 @Controller('health')
 class HealthController {
@@ -56,14 +59,14 @@ export class AppModule {
       controllers: [HealthController, AuthController, UsersController, AuditController, PatientsController,
         CatalogController, SchedulesController, AppointmentsController, RemindersController,
         NotificationsController, ClinicalController, PsychiatryController,
-        EvaluationController, DocumentsController, BillingController, VideoController],
+        EvaluationController, DocumentsController, BillingController, VideoController, AutoRemindersController],
       providers: [
         { provide: APP_CONFIG, useValue: config },
         DbService, CryptoService, AuditService, AuthService, UsersService,
         PatientsService, AppointmentsService, RemindersService,
         NotificationsService, ClinicalService, NotesService, SharesService,
         PrescriptionsService, MedicationsService, StudiesService,
-        PsychometricsService, ReportsService, LettersService, ConsentsService, BillingService, VideoService,
+        PsychometricsService, ReportsService, LettersService, ConsentsService, BillingService, VideoService, MessagingService, AutoRemindersService,
         // Orden de guards: límite de peticiones → sesión/MFA → permisos por rol.
         { provide: APP_GUARD, useClass: ThrottlerGuard },
         { provide: APP_GUARD, useClass: SessionGuard },
