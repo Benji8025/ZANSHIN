@@ -127,7 +127,7 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
 | 2 | Capa clínica compartida, notas con plantilla (firma y adendas), cifrado de notas, flujo de compartición (D4) | ✅ API y pantallas |
 | 3 | Psiquiatría: recetas con folio, PDF y verificación por QR, medicamentos activos, estudios médicos con resultados y archivos cifrados | ✅ API y pantallas |
 | 4 | Pruebas psicométricas, evaluación psicológica, cartas de status y alta (D3), consentimientos con firma | ✅ API y pantallas |
-| 5 | Cobros y caja, CFDI, videollamada Jitsi, recordatorios automáticos por WhatsApp y correo, tableros | 🟡 Cobros y caja hechos (5a) |
+| 5 | Cobros y caja, CFDI, videollamada Jitsi, recordatorios automáticos por WhatsApp y correo, tableros | 🟡 Cobros y caja (5a) y videollamada (5b) hechos |
 | 6 | Despliegue endurecido, respaldos probados, pentest, derechos ARCO | |
 
 ## 5. Reglas de la agenda (Fase 1)
@@ -258,3 +258,21 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
   - Una caja cerrada ya no cambia.
 - La bitácora registra cargos, descuentos, cancelaciones, paquetes, pagos, anulaciones, recibos impresos, aperturas y cortes, sin datos clínicos.
 - **Pendiente de definir con la clínica:** si se pagan honorarios a profesionales por sesión (reporte de liquidación) y si las inasistencias se cobran.
+
+## 10. Videollamada (Fase 5b)
+
+- **Servidor:** Jitsi propio (docker-jitsi-meet) en el mismo servidor gratuito u otro, con **autenticación JWT** y sin Jibri, así que **no hay grabación** posible. Variables del servidor Jitsi:
+  - `ENABLE_AUTH=1`, `AUTH_TYPE=jwt`, `JWT_APP_ID`, `JWT_APP_SECRET`
+  - `ENABLE_LOBBY=1`, `ENABLE_GUESTS=0`
+  - En la API y en el frontend: `JITSI_DOMAIN`, `JITSI_APP_ID` y `JITSI_APP_SECRET`. Sin ellas, la videollamada queda desactivada y la API responde 503.
+- **Sala por cita:** solo las citas en línea vigentes tienen sala. El nombre es aleatorio, se crea la primera vez y nunca lleva datos del paciente.
+- **Profesional:** solo el de la cita entra, como **moderador**, desde 30 minutos antes hasta 60 después del fin. Al entrar activa la **sala de espera**. La sala se abre en otra pestaña, a pantalla completa.
+- **Paciente:**
+  - Entra sin cuenta con un **enlace personal** (`/sala/<código>`) que genera Recepción o el profesional. El código solo se guarda como hash, y generar otro invalida el anterior.
+  - Puede entrar desde 15 minutos antes hasta 30 después. Si llega antes ve la hora de apertura y la página se habilita sola.
+  - Si la cita se cancela o se marca como inasistencia, el enlace deja de dar acceso.
+  - Entra sin permisos de moderador, solo con su nombre de pila, y espera a que el profesional lo admita.
+- **Tokens:** HS256 con vigencia hasta el fin de la ventana. Desactivan grabación, transmisión y transcripción.
+- **Cámara y micrófono:** el navegador solo los concede a las páginas de sala y al dominio de Jitsi. En el resto del sistema siguen bloqueados.
+- **Bitácora:** se registra cuando el profesional entra, cuando se genera un enlace y cuando el paciente entra (sin usuario).
+- Enviar el enlace por WhatsApp o correo es parte de los recordatorios automáticos (5c).

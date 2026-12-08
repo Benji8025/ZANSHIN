@@ -39,7 +39,7 @@ export const totpFor = (secret: string, offsetSeconds = 0) =>
   new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret), period: 30 })
     .generate({ timestamp: Date.now() + offsetSeconds * 1000 });
 
-export async function startTestApp(name: string) {
+export async function startTestApp(name: string, env: Record<string, string> = {}) {
   const db = `${name}_${process.pid}`;
   const url = (user?: string, pw?: string) => {
     const u = new URL(ADMIN); u.pathname = `/${db}`;
@@ -57,6 +57,7 @@ export async function startTestApp(name: string) {
     DATABASE_URL: url('clinica_app', 'e2e-app-pw'),
     MASTER_KEY_V1: randomBytes(32).toString('base64'),
     COOKIE_SECURE: 'false',
+    ...env,
   }));
   await app.init();
   await app.getHttpAdapter().getInstance().ready();

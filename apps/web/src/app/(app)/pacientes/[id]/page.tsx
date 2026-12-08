@@ -10,7 +10,7 @@ import { useProfessionals, professionalName } from '@/lib/queries';
 import { APPOINTMENT_STATUS, ASSIGNMENT_STATUS, DISCIPLINE, MODALITY, PATIENT_STATUS, age, fmtDate, fmtDateTime, fullName } from '@/lib/labels';
 import { Alert, Badge, Button, Card, Empty, Field, Input, Modal, Select, Spinner } from '@/components/ui';
 import { GuardianFields, PatientFields, emptyGuardian, guardianBody, patientBody, type PatientDraft } from '@/components/patient-form';
-import { NewAppointmentModal, type Appointment } from '@/components/appointment-modals';
+import { AppointmentModal, NewAppointmentModal, type Appointment } from '@/components/appointment-modals';
 import { ClinicalSummary } from '@/components/clinical-summary';
 import { ClinicalNotes } from '@/components/clinical-notes';
 import { MedicationSection } from '@/components/medication';
@@ -192,13 +192,15 @@ function UpcomingAppointments({ patientId }: { patientId: string }) {
   const to = new Date(Date.now() + 31 * 86400_000).toISOString();
   const q = useQuery<Appointment[]>({ queryKey: ['patient-appointments', patientId],
     queryFn: () => api('/appointments', { query: { patientId, from, to } }) });
+  const [open, setOpen] = useState<Appointment | null>(null);
   return (
     <Card title="Citas (último mes y próximo mes)">
+      <AppointmentModal appointment={open} onClose={() => setOpen(null)} onChanged={() => q.refetch()} />
       {q.isLoading ? <Spinner /> : !q.data?.length ? <p className="text-sm text-slate-500">Sin citas en este periodo.</p> : (
         <ul className="divide-y divide-slate-100 text-sm">
           {q.data.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <span><span className="font-medium">{fmtDateTime(a.start)}</span> · {a.profesional} · {a.servicio} · {MODALITY[a.modality]}</span>
+              <button type="button" className="text-left hover:text-teal-800 hover:underline" onClick={() => setOpen(a)}><span className="font-medium">{fmtDateTime(a.start)}</span> · {a.profesional} · {a.servicio} · {MODALITY[a.modality]}</button>
               <Badge tone={APPOINTMENT_STATUS[a.status].tone}>{APPOINTMENT_STATUS[a.status].label}</Badge>
             </li>
           ))}

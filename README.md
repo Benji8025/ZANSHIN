@@ -98,3 +98,6 @@ Las pruebas crean y borran bases de datos temporales.
 | GET/POST | `/cash/current`, `/cash/open`, `/cash/close` (corte con conteo) · GET `/cash/sessions`, `/cash/sessions/:id` | Recepción y Dirección |
 | GET | `/billing/pending` (pacientes con adeudo y asistencias sin cargo) | Recepción y Dirección |
 | GET/PUT | `/billing/settings` (cuota por inasistencia, %) | leen Recepción y Dirección; edita Dirección |
+| GET | `/appointments/:id/video` (sala y JWT de moderador; ventana de 30 min antes a 60 min después) | solo el profesional de la cita |
+| POST | `/appointments/:id/video/guest-link` (enlace personal del paciente; generar otro invalida el anterior) | Recepción, Dirección o el profesional de la cita |
+| GET | `/public/video/:code` (estado de la sala y JWT de invitado; 15 min antes a 30 min después) | público, con el enlace |

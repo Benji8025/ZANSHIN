@@ -10,6 +10,10 @@ const schema = z.object({
   WEB_ORIGIN: z.string().default('http://localhost:3000'),
   COOKIE_SECURE: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
   PORT: z.coerce.number().int().default(4000),
+  // Videollamada (Jitsi propio con autenticación JWT). Sin estas tres variables la videollamada queda desactivada.
+  JITSI_DOMAIN: z.string().regex(/^[a-z0-9.-]+(:\d+)?$/i, 'Solo el dominio, sin https://').optional(),
+  JITSI_APP_ID: z.string().min(1).optional(),
+  JITSI_APP_SECRET: z.string().min(32, 'Usa un secreto de al menos 32 caracteres').optional(),
 });
 
 export type AppConfig = z.infer<typeof schema>;

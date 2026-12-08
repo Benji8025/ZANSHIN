@@ -15,6 +15,7 @@ export interface Appointment {
   disciplina: string; color: string | null; service_type_id: string; servicio: string; room_id: string | null;
   consultorio: string | null; admin_notes: string | null; cancel_reason: string | null;
   ultimo_recordatorio: { status: string; enviado: string | null; canal: string } | null;
+  video_sala?: boolean; video_enlace?: boolean;
 }
 
 export function NewAppointmentModal({ open, onClose, onCreated, initialStart, initialProfessionalId, initialPatient }: {
@@ -198,6 +199,7 @@ export function AppointmentModal({ appointment, onClose, onChanged }: { appointm
         {a.cancel_reason && <><dt className="text-slate-500">Motivo de cancelación</dt><dd>{a.cancel_reason}</dd></>}
       </dl>
 
+      {a.modality === 'EN_LINEA' && ['PROGRAMADA', 'CONFIRMADA', 'ASISTIO'].includes(a.status) && <VideoActions a={a} onChanged={onChanged} />}
       {active && (
         <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
           {a.status === 'PROGRAMADA' && <Button size="sm" variant="secondary" loading={busy === 'CONFIRMADA'} onClick={() => setStatus('CONFIRMADA')}>Confirmar</Button>}
@@ -234,6 +236,41 @@ export function AppointmentModal({ appointment, onClose, onChanged }: { appointm
         </ul>
       </details>
     </Modal>
+  );
+}
+
+/** Videollamada: el profesional de la cita entra; Recepción o el profesional generan el enlace del paciente. */
+function VideoActions({ a, onChanged }: { a: Appointment; onChanged: () => void }) {
+  const me = useMe();
+  const can = useCan();
+  const own = me.id === a.professional_id;
+  const [link, setLink] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (!own && !can('agenda:manage_all')) return null;
+  async function generate() {
+    setBusy(true); setError(null); setCopied(false);
+    try { setLink((await api<{ url: string }>(`/appointments/${a.id}/video/guest-link`, { method: 'POST' })).url); onChanged(); }
+    catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  }
+  return (
+    <div className="space-y-2 rounded-md bg-sky-50 p-3">
+      <p className="text-sm font-medium text-sky-900">Videollamada</p>
+      {error && <Alert>{error}</Alert>}
+      <div className="flex flex-wrap gap-2">
+        {own && can('video:host') && <Button size="sm" onClick={() => window.open(`/videollamada/${a.id}`, '_blank', 'noopener')}>Entrar a la videollamada</Button>}
+        <Button size="sm" variant="secondary" loading={busy} onClick={generate}>{a.video_enlace || link ? 'Generar enlace nuevo' : 'Enlace para el paciente'}</Button>
+      </div>
+      {link && <div className="flex gap-2">
+        <Input readOnly value={link} aria-label="Enlace del paciente" onFocus={(e) => e.target.select()} className="font-mono text-xs" />
+        <Button size="sm" variant="secondary" onClick={async () => { await navigator.clipboard.writeText(link); setCopied(true); }}>{copied ? 'Copiado' : 'Copiar'}</Button>
+      </div>}
+      <p className="text-xs text-sky-900/70">
+        {link ? 'Envíalo solo al paciente o a su tutor. Es personal y deja de servir si generas otro.'
+          : a.video_enlace ? 'Ya se generó un enlace. Generar uno nuevo invalida el anterior.' : 'El paciente entra sin cuenta y espera en la sala de espera hasta que el profesional lo admita.'}
+      </p>
+    </div>
   );
 }
 

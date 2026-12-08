@@ -41,7 +41,7 @@ export const APPOINTMENT_SELECT = `
          patient_is_minor(p.birth_date) AS paciente_menor, p.phone AS paciente_telefono,
          a.professional_id, coalesce(pp.display_name, u.full_name) AS profesional, pp.discipline AS disciplina,
          pp.calendar_color AS color, a.service_type_id, st.name AS servicio, a.room_id, r.name AS consultorio,
-         a.admin_notes, a.cancel_reason, a.video_room,
+         a.admin_notes, a.cancel_reason, a.video_room IS NOT NULL AS video_sala, a.video_guest_hash IS NOT NULL AS video_enlace,
          (SELECT jsonb_build_object('status', rm.status, 'enviado', rm.sent_at, 'canal', rm.channel)
             FROM reminders rm WHERE rm.appointment_id = a.id ORDER BY rm.created_at DESC LIMIT 1) AS ultimo_recordatorio
     FROM appointments a
