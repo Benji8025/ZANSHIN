@@ -21,6 +21,12 @@ import { AppointmentsService } from './agenda/appointments.service';
 import { AppointmentsController } from './agenda/appointments.controller';
 import { RemindersService } from './reminders/reminders.service';
 import { RemindersController } from './reminders/reminders.controller';
+import { NotificationsService } from './notifications/notifications.service';
+import { NotificationsController } from './notifications/notifications.controller';
+import { ClinicalService } from './clinical/clinical.service';
+import { NotesService } from './clinical/notes.service';
+import { SharesService } from './clinical/shares.service';
+import { ClinicalController } from './clinical/clinical.controller';
 
 @Controller('health')
 class HealthController {
@@ -34,11 +40,13 @@ export class AppModule {
       module: AppModule,
       imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }])],
       controllers: [HealthController, AuthController, UsersController, AuditController, PatientsController,
-        CatalogController, SchedulesController, AppointmentsController, RemindersController],
+        CatalogController, SchedulesController, AppointmentsController, RemindersController,
+        NotificationsController, ClinicalController],
       providers: [
         { provide: APP_CONFIG, useValue: config },
         DbService, CryptoService, AuditService, AuthService, UsersService,
         PatientsService, AppointmentsService, RemindersService,
+        NotificationsService, ClinicalService, NotesService, SharesService,
         // Orden de guards: límite de peticiones → sesión/MFA → permisos por rol.
         { provide: APP_GUARD, useClass: ThrottlerGuard },
         { provide: APP_GUARD, useClass: SessionGuard },
