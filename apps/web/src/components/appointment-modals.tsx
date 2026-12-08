@@ -121,7 +121,7 @@ export function NewAppointmentModal({ open, onClose, onCreated, initialStart, in
             </Select>
           </Field>
         )}
-        <Field label="Inicio"><Input type="datetime-local" value={start} step={300} onChange={(e) => setStart(e.target.value)} /></Field>
+        <Field label="Inicio"><Input type="datetime-local" value={start} step={3600} onChange={(e) => setStart(e.target.value)} /></Field>
         <Field label="Duración (min)" hint={service ? `Por defecto ${service.duration_minutes} min` : undefined}>
           <Input type="number" min={10} max={240} step={5} placeholder={service ? String(service.duration_minutes) : ''}
             value={duration} onChange={(e) => setDuration(e.target.value ? Number(e.target.value) : '')} />

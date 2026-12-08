@@ -25,8 +25,10 @@ export default function AgendaCalendar({ options, apiRef }: { options: CalendarO
       initialView="timeGridWeek"
       headerToolbar={{ left: 'prev,next today', center: 'title', right: 'timeGridDay,timeGridWeek,dayGridMonth' }}
       slotMinTime="07:00:00"
-      slotMaxTime="21:30:00"
-      slotDuration="00:15:00"
+      slotMaxTime="21:00:00"
+      slotDuration="00:30:00"
+      // Bloques de cita de hora en punto a hora en punto: al arrastrar o seleccionar se encaja a la hora.
+      snapDuration="01:00:00"
       slotLabelInterval="01:00"
       allDaySlot={false}
       nowIndicator

@@ -132,6 +132,7 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
 
 ## 5. Reglas de la agenda (Fase 1)
 - **Sin empalmes**, garantizado por la base de datos: un profesional, un consultorio o un paciente no pueden tener dos citas vigentes a la misma hora. Las canceladas liberan el horario.
+- **Bloques de 60 minutos, de hora en punto a hora en punto:** la disponibilidad ofrece 09:00, 10:00, 11:00…; la cita dura lo que el servicio (p. ej. 50 min) dentro de su bloque. Al arrastrar en el calendario, la cita encaja en la hora.
 - **Horario laboral:** una cita fuera de la jornada o dentro de un bloqueo se rechaza (`FUERA_DE_HORARIO`), salvo que se fuerce con `allowOutsideSchedule`.
 - Al **cambiar un horario** se cierra el anterior desde la fecha indicada; no se borra, para conservar el historial.
 - **Reprogramar** una cita confirmada la regresa a "programada", para que se vuelva a confirmar.

@@ -51,6 +51,9 @@ export const APPOINTMENT_SELECT = `
     JOIN service_types st ON st.id = a.service_type_id
     LEFT JOIN rooms r ON r.id = a.room_id`;
 
+/** Bloques de agenda: de hora en punto a hora en punto. La cita dura lo que el servicio (p. ej. 50 min) dentro del bloque. */
+export const SLOT_MINUTES = 60;
+
 @Injectable()
 export class AppointmentsService {
   constructor(private readonly db: DbService, private readonly patients: PatientsService) {}
@@ -243,8 +246,10 @@ export class AppointmentsService {
       const tz = await this.clinicTz(db);
       const { rows } = await db.query(
         `WITH win AS (
+           -- Los espacios empiezan en hora en punto (hora local): una jornada que empieza
+           -- a las 09:30 ofrece su primer espacio a las 10:00.
            SELECT ws.modality, ws.room_id,
-                  ($2::date + ws.start_time) AT TIME ZONE $4 AS w_start,
+                  date_trunc('hour', ($2::date + ws.start_time) + interval '1 hour' - interval '1 microsecond') AT TIME ZONE $4 AS w_start,
                   ($2::date + ws.end_time) AT TIME ZONE $4 AS w_end
              FROM work_schedules ws
             WHERE ws.professional_id = $1 AND ws.archived_at IS NULL
@@ -252,7 +257,7 @@ export class AppointmentsService {
               AND $2::date BETWEEN ws.valid_from AND coalesce(ws.valid_to, 'infinity'::date)
          ), slots AS (
            SELECT s AS start, s + make_interval(mins => $3) AS "end", win.modality, win.room_id
-             FROM win, generate_series(win.w_start, win.w_end - make_interval(mins => $3), make_interval(mins => $3)) s
+             FROM win, generate_series(win.w_start, win.w_end - make_interval(mins => $3), make_interval(mins => $5)) s
          )
          SELECT s.start, s."end", s.modality, s.room_id
            FROM slots s
@@ -262,7 +267,7 @@ export class AppointmentsService {
             AND NOT EXISTS (SELECT 1 FROM appointments a WHERE a.professional_id = $1
                               AND a.status IN ('PROGRAMADA','CONFIRMADA','ASISTIO') AND a.period && tstzrange(s.start, s."end"))
           ORDER BY s.start`,
-        [q.professionalId, q.date, svc.duration_minutes, tz]);
+        [q.professionalId, q.date, svc.duration_minutes, tz, SLOT_MINUTES]);
       return rows;
     });
   }

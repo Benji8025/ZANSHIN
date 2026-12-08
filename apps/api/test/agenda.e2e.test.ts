@@ -159,7 +159,10 @@ describe('citas', () => {
     const slots = (await rec.req('GET', `/availability?professionalId=${id.ana}&date=${monday}&serviceTypeId=${id.svcPsi}`)).body;
     const times = slots.map((s: any) => new Date(s.start).toISOString());
     expect(times).toContain(new Date(at(monday, '09:00')).toISOString());
-    expect(times).not.toContain(new Date(at(monday, '09:50')).toISOString());   // choca con la de 10:00
+    expect(times).not.toContain(new Date(at(monday, '10:00')).toISOString());   // ocupada
+    expect(times).toContain(new Date(at(monday, '11:00')).toISOString());
+    // Bloques de 60 min en hora en punto, aunque el servicio dure 50
+    expect(slots.every((s: any) => new Date(s.start).getUTCMinutes() === 0)).toBe(true);
     expect((await ana.req('GET', `/availability?professionalId=${id.luis}&date=${monday}&serviceTypeId=${id.svcPsi}`)).status).toBe(403);
   });
 
