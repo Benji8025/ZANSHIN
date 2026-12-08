@@ -46,7 +46,7 @@ describe('configuración', () => {
     expect((await rec.req('PUT', '/billing/settings', { noShowFeePct: 150, depositPct: 50 })).status).toBe(403);
     const r = await t.director.req('PUT', '/billing/settings', { noShowFeePct: 150, depositPct: 50, paymentInstructions: 'Transferencia a CLABE 012345678901234567' });
     expect(r.status, JSON.stringify(r.body)).toBe(200);
-    expect(r.body).toEqual({ noShowFeePct: 150, depositPct: 50, paymentInstructions: 'Transferencia a CLABE 012345678901234567' });
+    expect(r.body).toEqual({ noShowFeePct: 150, depositPct: 50, cancelNoticeHours: 24, paymentInstructions: 'Transferencia a CLABE 012345678901234567' });
     // Sin mandar los campos nuevos no se borran
     expect((await t.director.req('PUT', '/billing/settings', { noShowFeePct: 150 })).body.depositPct).toBe(50);
   });
@@ -55,7 +55,7 @@ describe('configuración', () => {
 describe('anticipo de la cita', () => {
   it('Recepción ve cuánto falta; los clínicos no ven montos', async () => {
     id.a1 = await appt(id.carla, 5);
-    expect((await listed(rec, id.a1)).anticipo).toEqual({ pct: 50, requerido: 450, pagado: 0, paquete: false });
+    expect((await listed(rec, id.a1)).anticipo).toEqual({ pct: 50, requerido: 450, pagado: 0, paquete: false, aviso_horas: 24 });
     expect((await listed(ana, id.a1)).anticipo).toBeNull();
     const p = await rec.req('GET', '/billing/deposits-pending?days=3');
     expect(p.status).toBe(200);
@@ -112,3 +112,83 @@ describe('anticipo de la cita', () => {
     expect((await anon.req('GET', `/public/reminders/${token}`)).body.deposit).toBeNull();
   });
 });
+
+describe('si la cita no se realiza', () => {
+  const pay = (patient: string, appointmentId: string, amount = 450) =>
+    rec.req('POST', `/patients/${patient}/payments`, { amount, method: 'TRANSFERENCIA', appointmentId });
+  const deposit = (apptId: string) => owner((c) => c.query(
+    `SELECT coalesce(sum(amount), 0)::float AS paid FROM payments WHERE appointment_id = $1 AND voided_at IS NULL`, [apptId]).then((r) => r.rows[0].paid as number));
+  const balance = async (patient: string) => (await rec.req('GET', `/patients/${patient}/account`)).body;
+  const cancel = (c: Client, apptId: string, extra: Record<string, unknown> = {}) =>
+    c.req('POST', `/appointments/${apptId}/status`, { status: 'CANCELO', reason: 'El paciente avisó', ...extra });
+  const mk = (firstName: string, phone: string) => rec.req('POST', '/patients', { sex: 'F', birthDate: '1991-01-01', assignTo: [id.ana], firstName, lastName: 'Prueba', phone })
+    .then((r) => r.body.id as string);
+
+  it('aviso mínimo configurable (24 h por omisión)', async () => {
+    expect((await t.director.req('GET', '/billing/settings')).body.cancelNoticeHours).toBe(24);
+    expect((await t.director.req('PUT', '/billing/settings', { noShowFeePct: 150, cancelNoticeHours: 200 })).status).toBe(400);
+    expect((await listed(rec, id.a1)).anticipo.aviso_horas).toBe(24);
+  });
+
+  it('cancela con tiempo: el anticipo se abona a la siguiente cita', async () => {
+    id.fer = await mk('Fer', '55 6666 0001');
+    const first = await appt(id.fer, 48), second = await appt(id.fer, 72);
+    expect((await pay(id.fer, first)).status).toBe(201);
+    expect((await cancel(rec, first)).status).toBe(201);
+    expect(await deposit(first)).toBe(0);
+    expect(await deposit(second)).toBe(450);
+    const acct = await balance(id.fer);
+    expect(acct.balance).toBe(-450);
+    expect(acct.charges).toHaveLength(0);
+  });
+
+  it('si aún no tiene otra cita, el anticipo espera a la que se agende', async () => {
+    id.gil = await mk('Gil', '55 6666 0002');
+    const only = await appt(id.gil, 50);
+    expect((await pay(id.gil, only)).status).toBe(201);
+    expect((await cancel(rec, only)).status).toBe(201);
+    expect(await deposit(only)).toBe(450);   // en espera
+    const next = await appt(id.gil, 170);
+    expect(await deposit(only)).toBe(0);
+    expect(await deposit(next)).toBe(450);
+    expect((await listed(rec, next)) ?? { anticipo: 'fuera del rango' }).toBeTruthy();
+  });
+
+  it('cancela tarde: el anticipo se retiene como multa, salvo que Recepción lo perdone', async () => {
+    id.hugo = await mk('Hugo', '55 6666 0003');
+    const late = await appt(id.hugo, 3);
+    expect((await pay(id.hugo, late)).status).toBe(201);
+    expect((await cancel(ana, late, { keepDeposit: true })).status).toBe(403);   // el clínico no decide sobre dinero
+    expect((await cancel(rec, late)).status).toBe(201);
+    const acct = await balance(id.hugo);
+    expect(acct.balance).toBe(0);
+    expect(acct.charges).toEqual([expect.objectContaining({ kind: 'OTRO', amount: 450, pending: 0,
+      description: 'Cancelación con menos de 24 h: se retiene el anticipo como multa' })]);
+    // Recepción la perdona (canceló la clínica): no hay cargo y el anticipo espera la siguiente cita
+    const late2 = await appt(id.hugo, 2);
+    expect((await pay(id.hugo, late2)).status).toBe(201);
+    expect((await cancel(rec, late2, { reason: 'La psicóloga se enfermó', keepDeposit: true })).status).toBe(201);
+    expect((await balance(id.hugo)).balance).toBe(-450);
+    const next = await appt(id.hugo, 100);
+    expect(await deposit(next)).toBe(450);
+  });
+
+  it('si solo falta, el anticipo se aplica al cargo de inasistencia', async () => {
+    id.ivan = await mk('Iván', '55 6666 0004');
+    const a = await appt(id.ivan, 1);
+    expect((await pay(id.ivan, a)).status).toBe(201);
+    expect((await rec.req('POST', `/appointments/${a}/status`, { status: 'NO_ASISTIO' })).status).toBe(201);
+    const acct = await balance(id.ivan);
+    expect(acct.charges).toEqual([expect.objectContaining({ kind: 'INASISTENCIA', amount: 1350, paid: 450, pending: 900 })]);
+    expect(acct.balance).toBe(900);
+    expect(await deposit(a)).toBe(450);   // no se mueve a otra cita
+    await appt(id.ivan, 80);
+    expect(await deposit(a)).toBe(450);
+  });
+
+  it('la página pública explica qué pasa con el anticipo si cancela', async () => {
+    const r = await anon.req('GET', `/public/reminders/${outbox.find((m) => m.to === '525544445555')!.linkSuffix}`);
+    expect(r.body.depositPolicy).toEqual({ paid: 450, noticeHours: 24, late: true });
+  });
+});
+

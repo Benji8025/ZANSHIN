@@ -316,18 +316,19 @@ export class BillingService {
     return this.db.asActor(a, m, async (db) => {
       await db.query(
         `UPDATE clinics SET no_show_fee_pct = $1, deposit_pct = coalesce($2, deposit_pct),
-                payment_instructions = CASE WHEN $3::text IS NULL THEN payment_instructions ELSE nullif($3, '') END
-          WHERE id = app_clinic_id()`, [b.noShowFeePct, b.depositPct ?? null, b.paymentInstructions ?? null]);
+                payment_instructions = CASE WHEN $3::text IS NULL THEN payment_instructions ELSE nullif($3, '') END,
+                cancel_notice_hours = coalesce($4, cancel_notice_hours)
+          WHERE id = app_clinic_id()`, [b.noShowFeePct, b.depositPct ?? null, b.paymentInstructions ?? null, b.cancelNoticeHours ?? null]);
       await this.audit.log(db, { action: 'BILLING_SETTINGS_UPDATED', entityType: 'clinic', entityId: a.clinicId,
-        details: { noShowFeePct: b.noShowFeePct, depositPct: b.depositPct, instrucciones: b.paymentInstructions !== undefined } });
+        details: { noShowFeePct: b.noShowFeePct, depositPct: b.depositPct, cancelNoticeHours: b.cancelNoticeHours, instrucciones: b.paymentInstructions !== undefined } });
       return this.readSettings(db);
     });
   }
 
   private async readSettings(db: Db) {
     const { rows: [c] } = await db.query(
-      `SELECT no_show_fee_pct, deposit_pct, payment_instructions FROM clinics WHERE id = app_clinic_id()`);
-    return { noShowFeePct: c.no_show_fee_pct, depositPct: c.deposit_pct, paymentInstructions: c.payment_instructions ?? '' };
+      `SELECT no_show_fee_pct, deposit_pct, payment_instructions, cancel_notice_hours FROM clinics WHERE id = app_clinic_id()`);
+    return { noShowFeePct: c.no_show_fee_pct, depositPct: c.deposit_pct, paymentInstructions: c.payment_instructions ?? '', cancelNoticeHours: c.cancel_notice_hours };
   }
 
   /** Citas próximas (hoy en adelante, N días) cuyo anticipo no está completo. */

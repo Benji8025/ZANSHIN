@@ -212,10 +212,14 @@ export class AutoRemindersService implements OnApplicationBootstrap, OnModuleDes
       const open = ['PROGRAMADA', 'CONFIRMADA'].includes(r.appointment_status) && new Date(r.starts_at) > new Date();
       // Al confirmar se pide el anticipo (por defecto 50 %), salvo que un paquete cubra la sesión.
       const { rows: [d] } = open
-        ? await db.query(`SELECT required, paid, pct, instructions FROM appointment_deposit($1)`, [r.appointment_id])
+        ? await db.query(`SELECT required, paid, pct, instructions, notice_hours FROM appointment_deposit($1)`, [r.appointment_id])
         : { rows: [] as Record<string, unknown>[] };
       const missing = d ? Math.max(0, Number(d.required) - Number(d.paid)) : 0;
       return {
+        // Qué pasa con lo ya pagado si cancela: con tiempo se abona a la siguiente cita; tarde, se retiene como multa.
+        depositPolicy: d && Number(d.paid) > 0 ? { paid: Number(d.paid), noticeHours: d.notice_hours,
+          late: new Date(r.starts_at).getTime() - Date.now() < d.notice_hours * 3600_000 } : null,
+        noticeHours: d?.notice_hours ?? null,
         deposit: missing > 0 ? { pct: d.pct, amount: missing, total: Number(d.required), paid: Number(d.paid), instructions: d.instructions ?? null } : null,
         clinic: r.clinic_name, professional: r.professional_name, recipient: String(r.recipient_name ?? '').split(' ')[0], startsAt: r.starts_at, timezone: r.timezone,
         modality: r.modality, room: r.room_name, appointmentStatus: r.appointment_status, response: r.reminder_status,

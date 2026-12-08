@@ -63,6 +63,7 @@ Las pruebas crean y borran bases de datos temporales.
 | GET/POST/PATCH | `/rooms`, `/service-types` · GET/PUT `/message-templates` | todos leen; Dirección edita |
 | GET/PUT | `/schedules`, `/schedules/:professionalId` · GET/POST/DELETE `/blocks` | Recepción y Dirección, o el propio profesional |
 | GET/POST/PATCH | `/appointments`, `/appointments/:id`, `/appointments/:id/status`, `/appointments/:id/history` | Recepción y Dirección todas; cada profesional las suyas |
+| POST | `/appointments/:id/status` con `keepDeposit: true` (cancelación tardía sin retener el anticipo) | Recepción y Dirección |
 | GET | `/availability?professionalId&date&serviceTypeId` | Recepción y Dirección, o el propio profesional |
 | GET | `/reminders/pending?date` · POST `/appointments/:id/reminders` · PATCH `/reminders/:id` | Recepción y Dirección |
 | GET/PUT | `/patients/:id/clinical` (ficha clínica, riesgo y diagnósticos; `version` evita que dos ediciones se pisen) | equipo tratante y Dirección; tras alta o baja, solo lectura |
@@ -98,7 +99,7 @@ Las pruebas crean y borran bases de datos temporales.
 | GET/POST | `/cash/current`, `/cash/open`, `/cash/close` (corte con conteo) · GET `/cash/sessions`, `/cash/sessions/:id` | Recepción y Dirección |
 | GET | `/billing/pending` (pacientes con adeudo y asistencias sin cargo) | Recepción y Dirección |
 | GET | `/billing/deposits-pending?days=7` (citas próximas con anticipo incompleto) | Recepción y Dirección |
-| GET/PUT | `/billing/settings` (cuota por inasistencia, % de anticipo y datos de pago) | leen Recepción y Dirección; edita Dirección |
+| GET/PUT | `/billing/settings` (cuota por inasistencia, % de anticipo, datos de pago y aviso mínimo para cancelar) | leen Recepción y Dirección; edita Dirección |
 | GET | `/appointments/:id/video` (sala y JWT de moderador; ventana de 30 min antes a 60 min después) | solo el profesional de la cita |
 | POST | `/appointments/:id/video/guest-link` (enlace personal del paciente; generar otro invalida el anterior) | Recepción, Dirección o el profesional de la cita |
 | GET | `/public/video/:code` (estado de la sala y JWT de invitado; 15 min antes a 30 min después) | público, con el enlace |

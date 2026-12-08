@@ -301,11 +301,11 @@ function PriceCell({ id, price, onSaved, onError }: { id: string; price: string 
 }
 
 function BillingSettings() {
-  const q = useQuery<{ noShowFeePct: number; depositPct: number; paymentInstructions: string }>({ queryKey: ['billing-settings'], queryFn: () => api('/billing/settings') });
-  const [draft, setDraft] = useState<{ pct: string; deposit: string; instructions: string } | null>(null);
+  const q = useQuery<{ noShowFeePct: number; depositPct: number; paymentInstructions: string; cancelNoticeHours: number }>({ queryKey: ['billing-settings'], queryFn: () => api('/billing/settings') });
+  const [draft, setDraft] = useState<{ pct: string; deposit: string; instructions: string; notice: string } | null>(null);
   const [msg, setMsg] = useState<{ tone: 'red' | 'green'; text: string } | null>(null);
   if (!q.data) return null;
-  const d = draft ?? { pct: String(q.data.noShowFeePct), deposit: String(q.data.depositPct), instructions: q.data.paymentInstructions };
+  const d = draft ?? { pct: String(q.data.noShowFeePct), deposit: String(q.data.depositPct), instructions: q.data.paymentInstructions, notice: String(q.data.cancelNoticeHours) };
   const set = (k: Partial<typeof d>) => setDraft({ ...d, ...k });
   const value = d.pct;
   return (
@@ -313,7 +313,7 @@ function BillingSettings() {
       <form className="space-y-4" onSubmit={async (e) => {
         e.preventDefault(); setMsg(null);
         try {
-          await api('/billing/settings', { method: 'PUT', body: { noShowFeePct: Number(d.pct), depositPct: Number(d.deposit), paymentInstructions: d.instructions } });
+          await api('/billing/settings', { method: 'PUT', body: { noShowFeePct: Number(d.pct), depositPct: Number(d.deposit), paymentInstructions: d.instructions, cancelNoticeHours: Number(d.notice) } });
           await q.refetch(); setDraft(null);
           setMsg({ tone: 'green', text: 'Guardado. Aplica a las citas e inasistencias de ahora en adelante.' });
         } catch (err) { setMsg({ tone: 'red', text: errorText(err) }); } }}>
@@ -328,6 +328,10 @@ function BillingSettings() {
         <Field label="Anticipo al confirmar (% del precio del servicio)"
           hint="Se pide al paciente al confirmar su cita. 0 = no se pide. No aplica si un paquete cubre la sesión.">
           <Input type="number" min={0} max={100} step={5} className="w-32" value={d.deposit} onChange={(e) => set({ deposit: e.target.value })} />
+        </Field>
+        <Field label="Aviso mínimo para cancelar (horas)"
+          hint="Si el paciente cancela con al menos este aviso, el anticipo se abona a su siguiente cita. Con menos aviso se retiene como multa (Recepción puede perdonarlo si canceló la clínica). Si no asiste, se aplica al cargo de inasistencia.">
+          <Input type="number" min={0} max={168} step={1} className="w-32" value={d.notice} onChange={(e) => set({ notice: e.target.value })} />
         </Field>
         <Field label="Datos para pagar el anticipo" hint="Aparecen en la página de confirmación del paciente y en el mensaje que copia Recepción. Por ejemplo: banco, CLABE y titular, o liga de pago con tarjeta.">
           <Textarea value={d.instructions} maxLength={1000} rows={3} onChange={(e) => set({ instructions: e.target.value })} />

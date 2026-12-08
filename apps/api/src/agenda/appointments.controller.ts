@@ -31,7 +31,11 @@ const updateSchema = z.object({
   adminNotes: z.string().max(500).nullable().optional(),
   allowOutsideSchedule: z.boolean().default(false),
 });
-const statusSchema = z.object({ status: z.enum(STATUSES), reason: z.string().trim().max(500).optional() });
+const statusSchema = z.object({
+  status: z.enum(STATUSES), reason: z.string().trim().max(500).optional(),
+  /** Cancelación tardía que no es culpa del paciente: el anticipo se abona a la siguiente cita en vez de retenerse. */
+  keepDeposit: z.boolean().optional(),
+});
 const availabilitySchema = z.object({ professionalId: z.uuid(), date: z.iso.date(), serviceTypeId: z.uuid() });
 
 @Controller()
@@ -73,7 +77,7 @@ export class AppointmentsController {
   @RequirePermissions('agenda:manage_all', 'agenda:manage_own')
   status(@CurrentActor() a: Actor, @Meta() m: RequestMeta, @Param('id', uuid) id: string,
          @Body(new ZodPipe(statusSchema)) b: z.infer<typeof statusSchema>) {
-    return this.appointments.changeStatus(a, id, b.status, b.reason, m);
+    return this.appointments.changeStatus(a, id, b.status, b.reason, m, { keepDeposit: b.keepDeposit });
   }
 
   @Get('availability')

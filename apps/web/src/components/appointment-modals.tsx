@@ -18,7 +18,7 @@ export interface Appointment {
   ultimo_recordatorio: { status: string; enviado: string | null; canal: string } | null;
   video_sala?: boolean; video_enlace?: boolean;
   /** Solo para Recepción y Dirección. */
-  anticipo?: { pct: number; requerido: number; pagado: number; paquete: boolean } | null;
+  anticipo?: { pct: number; requerido: number; pagado: number; paquete: boolean; aviso_horas: number } | null;
 }
 
 export function NewAppointmentModal({ open, onClose, onCreated, initialStart, initialProfessionalId, initialPatient, initialServiceId, initialModality, initialRoomId, title = 'Nueva cita' }: {
@@ -168,7 +168,8 @@ export function AppointmentModal({ appointment, onClose, onChanged }: { appointm
     enabled: !!appointment,
   });
   const [next, setNext] = useState(false);
-  useEffect(() => { setReason(''); setCancelling(false); setError(null); setNext(false); }, [appointment?.id]);
+  const [keepDeposit, setKeepDeposit] = useState(false);
+  useEffect(() => { setReason(''); setCancelling(false); setError(null); setNext(false); setKeepDeposit(false); }, [appointment?.id]);
   // Memorizados: el formulario de la cita nueva se reinicia cuando cambian.
   const nextPatient = useMemo<PatientOption | null>(() => appointment && { id: appointment.patient_id, first_name: appointment.paciente, last_name: '' },
     [appointment]);
@@ -182,10 +183,13 @@ export function AppointmentModal({ appointment, onClose, onChanged }: { appointm
   }
   const active = ['PROGRAMADA', 'CONFIRMADA'].includes(a.status);
 
+  const paidDeposit = a.anticipo?.pagado ?? 0;
+  const lateCancel = !!a.anticipo && new Date(a.start).getTime() - Date.now() < a.anticipo.aviso_horas * 3600_000;
   async function setStatus(status: string, r?: string) {
     setBusy(status); setError(null);
     try {
-      await api(`/appointments/${a.id}/status`, { method: 'POST', body: { status, reason: r || undefined } });
+      await api(`/appointments/${a.id}/status`, { method: 'POST', body: { status, reason: r || undefined,
+        ...(status === 'CANCELO' && lateCancel && keepDeposit ? { keepDeposit: true } : {}) } });
       onChanged(); onClose();
     } catch (e) { setError(errorText(e)); } finally { setBusy(null); }
   }
@@ -236,6 +240,13 @@ export function AppointmentModal({ appointment, onClose, onChanged }: { appointm
       {cancelling && (
         <div className="space-y-2 rounded-md bg-red-50 p-3">
           <Field label="Motivo de la cancelación"><Input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+          {paidDeposit > 0 && (lateCancel ? (
+            <div className="space-y-1 text-sm text-red-900">
+              <p>Faltan menos de {a.anticipo!.aviso_horas} h: el anticipo de {money(paidDeposit)} <b>se retiene como multa</b>.</p>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={keepDeposit} onChange={(e) => setKeepDeposit(e.target.checked)} />
+                Canceló la clínica o hay causa justificada: abonar el anticipo a la siguiente cita</label>
+            </div>
+          ) : <p className="text-sm text-slate-700">Avisó con tiempo: el anticipo de {money(paidDeposit)} se abona a su siguiente cita.</p>)}
           <div className="flex justify-end gap-2">
             <Button size="sm" variant="secondary" onClick={() => setCancelling(false)}>Volver</Button>
             <Button size="sm" variant="danger" disabled={reason.trim().length < 3} loading={busy === 'CANCELO'} onClick={() => setStatus('CANCELO', reason)}>Confirmar cancelación</Button>
@@ -270,7 +281,9 @@ function DepositBox({ a, onDone }: { a: Appointment; onDone: () => void }) {
   const label = `del ${fmtDateTime(a.start)} (${a.servicio})`;
   const message = [
     `Hola, ${a.paciente.split(' ')[0]}. Para confirmar tu cita ${label} con ${a.profesional}, te pedimos un anticipo de ${money(missing)} (${d.pct} % de la sesión).`,
-    settings.data?.paymentInstructions || '', 'Gracias.',
+    settings.data?.paymentInstructions || '',
+    `Si necesitas cancelar, avísanos con al menos ${d.aviso_horas} h de anticipación y el anticipo se abona a tu siguiente cita; si no asistes o cancelas con menos tiempo, se aplica como multa.`,
+    'Gracias.',
   ].filter(Boolean).join('\n\n');
   return (
     <div className={`space-y-2 rounded-md p-3 ${missing > 0 ? 'bg-amber-50' : 'bg-emerald-50'}`}>

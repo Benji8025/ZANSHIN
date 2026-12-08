@@ -52,5 +52,6 @@ export const rangeSchema = z.object({ from: isoDate.optional(), to: isoDate.opti
 export const settingsSchema = z.object({
   noShowFeePct: z.coerce.number().int().min(0).max(200),
   depositPct: z.coerce.number().int().min(0).max(100).optional(),
+  cancelNoticeHours: z.coerce.number().int().min(0).max(168).optional(),
   paymentInstructions: z.string().trim().max(1000).optional(),
 });

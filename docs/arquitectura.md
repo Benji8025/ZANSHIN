@@ -271,7 +271,12 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
   - El pago del anticipo es un pago normal con folio `REC-` ligado a la cita (`payments.appointment_id`); queda como saldo a favor y se aplica solo al cargo de la sesión cuando el paciente asiste.
   - Caja muestra **«Citas sin anticipo (7 días)»**.
   - La página pública del recordatorio, al confirmar, muestra el anticipo pendiente y los datos de pago.
-  - Si el paciente cancela o no asiste, el anticipo queda como saldo a favor; qué hacer con él (reembolso, aplicarlo a la multa, conservarlo) lo decide Recepción con la regla de la clínica: el sistema no lo reembolsa solo.
+  - **Si la cita no se realiza** (regla de Dirección):
+    - **Cancela con tiempo** (al menos el aviso mínimo, 24 h por omisión, configurable): el anticipo **se abona a la siguiente cita**. Si ya tiene otra cita, el pago se liga a ella; si no, queda en espera y se liga a la próxima que se agende (también la que crea el profesional con «Agendar siguiente cita»).
+    - **Cancela tarde:** se trata como falta para el anticipo: la base crea el cargo «Cancelación con menos de N h: se retiene el anticipo como multa» por lo pagado, y el anticipo lo salda. Si canceló la clínica o hay causa justificada, Recepción o Dirección marcan «abonar el anticipo a la siguiente cita» al cancelar (los clínicos no pueden); después también se puede cancelar ese cargo con motivo y el anticipo vuelve a quedar en espera para la siguiente cita que se agende.
+    - **No asiste:** se genera el cargo de inasistencia (150 %) y el anticipo, que es saldo a favor, se aplica a él; el paciente debe la diferencia.
+    - Todo lo hace la base (triggers `deposit_on_cancel` y `deposit_on_new_appointment`); un pago solo cambia de cita por `move_deposits()`, y la bitácora registra el cambio.
+    - El paciente ve la regla en la página del recordatorio y en el mensaje que copia Recepción; al cancelar desde el enlace se le dice si su anticipo se abona o se retiene.
 - **Formas de pago:** el formulario propone **transferencia** primero y lista tarjeta antes que efectivo, por preferencia de la clínica.
 - La bitácora registra cargos, descuentos, cancelaciones, paquetes, pagos (y a qué cita se ligó un anticipo), anulaciones, recibos impresos, aperturas y cortes, sin datos clínicos.
 - Honorarios de los profesionales: ver §14.

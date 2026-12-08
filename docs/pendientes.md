@@ -19,6 +19,5 @@ quita su marca y bórralo de esta lista.
 
 | # | Tema | Qué hay que decidir | Qué hace hoy el sistema |
 |---|------|---------------------|-------------------------|
-| A1 | Anticipo de una cita cancelada o no asistida | ¿Se reembolsa, se aplica a la multa o se conserva para la siguiente cita? | Queda como saldo a favor del paciente; Recepción decide caso por caso |
-| A2 | PAC (Facturama u otro) | Solo si algún día se deja el portal del SAT: contratar el PAC y probar en su sandbox | Portal del SAT (`INVOICE_MODE=portal`) |
-| A3 | WhatsApp | Conectar la cuenta de WhatsApp Business según [conexion-whatsapp.md](conexion-whatsapp.md) | Modo simulado hasta que Dirección avise |
+| A1 | PAC (Facturama u otro) | Solo si algún día se deja el portal del SAT: contratar el PAC y probar en su sandbox | Portal del SAT (`INVOICE_MODE=portal`) |
+| A2 | WhatsApp | Conectar la cuenta de WhatsApp Business según [conexion-whatsapp.md](conexion-whatsapp.md) | Modo simulado hasta que Dirección avise |

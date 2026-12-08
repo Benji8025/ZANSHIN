@@ -9,6 +9,8 @@ interface View {
   clinic: string; professional: string; recipient: string; startsAt: string; timezone: string; modality: 'PRESENCIAL' | 'EN_LINEA';
   room: string | null; appointmentStatus: string; response: string; canConfirm: boolean; canCancel: boolean; video: boolean;
   deposit: { pct: number; amount: number; total: number; paid: number; instructions: string | null } | null;
+  depositPolicy: { paid: number; noticeHours: number; late: boolean } | null;
+  noticeHours: number | null;
 }
 
 const mxn = (n: number) => n.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
@@ -72,6 +74,8 @@ export default function ConfirmPage() {
               {v.deposit.instructions
                 ? <p className="mt-1 whitespace-pre-line">{v.deposit.instructions}</p>
                 : <p className="mt-1">La clínica te indicará cómo pagarlo por transferencia o con tarjeta.</p>}
+              {v.noticeHours != null && <p className="mt-2 text-xs">Si necesitas cancelar, avisa con al menos {v.noticeHours} h y el anticipo se abona a tu siguiente cita.
+                Si no asistes o cancelas con menos tiempo, se aplica como multa.</p>}
             </div>
           )}
 
@@ -83,6 +87,9 @@ export default function ConfirmPage() {
           </div>}
           {askCancel && <div className="mt-5 rounded-md border border-amber-200 bg-amber-50 p-3 text-left text-sm text-amber-900">
             <p>¿Seguro que quieres cancelar? El horario se liberará para otra persona.</p>
+            {v.depositPolicy && <p className="mt-2 font-medium">{v.depositPolicy.late
+              ? `Faltan menos de ${v.depositPolicy.noticeHours} h para tu cita: el anticipo de ${mxn(v.depositPolicy.paid)} se aplicará como multa.`
+              : `Tu anticipo de ${mxn(v.depositPolicy.paid)} se abonará a tu siguiente cita.`}</p>}
             <div className="mt-3 flex justify-end gap-2">
               <Button variant="secondary" disabled={busy} onClick={() => setAskCancel(false)}>Volver</Button>
               <Button variant="danger" disabled={busy} onClick={() => answer('CANCELAR')}>Sí, cancelar la cita</Button>
