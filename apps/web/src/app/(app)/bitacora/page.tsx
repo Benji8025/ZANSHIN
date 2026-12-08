@@ -19,6 +19,8 @@ const ENTITY: Record<string, string> = {
   audit_log: 'Bitácora', session: 'Sesión',
   clinical_summary: 'Ficha clínica', clinical_summaries: 'Ficha clínica', diagnoses: 'Diagnóstico', clinical_note: 'Nota de sesión',
   clinical_notes: 'Nota de sesión', note_addenda: 'Adenda', note_share: 'Compartición de notas', note_shares: 'Compartición de notas',
+  prescription: 'Receta', prescriptions: 'Receta', patient_medications: 'Medicamento', medical_study: 'Estudio', medical_studies: 'Estudio',
+  study_file: 'Archivo de estudio', study_files: 'Archivo de estudio', clinic: 'Datos de la clínica', clinics: 'Datos de la clínica',
 };
 const BASIS: Record<string, string> = {
   DIRECCION: 'Dirección', RECEPCION: 'Recepción', EQUIPO_TRATANTE: 'Equipo tratante', EQUIPO_TRATANTE_ANTERIOR: 'Equipo tratante anterior',

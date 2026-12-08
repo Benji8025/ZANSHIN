@@ -46,6 +46,8 @@ export const AUDIT_ACTION: Record<string, string> = {
   NOTE_SIGNED: 'Firmó nota', SHARE_REQUESTED: 'Solicitó notas', SHARE_PROPOSED: 'Propuso compartir notas',
   SHARE_APPROVED: 'Aprobó compartir notas', SHARE_REJECTED: 'Rechazó compartir notas', SHARE_DECLINED: 'Declinó solicitud de notas',
   SHARE_REVOKED: 'Revocó acceso a notas',
+  PRESCRIPTION_ISSUED: 'Emitió receta', PRESCRIPTION_PRINTED: 'Imprimió receta', PRESCRIPTION_CANCELLED: 'Canceló receta',
+  STUDY_ORDER_PRINTED: 'Imprimió solicitud de estudio', CLINIC_UPDATED: 'Cambió datos de la clínica',
 };
 
 export type Tone = 'slate' | 'green' | 'blue' | 'amber' | 'red' | 'violet';
@@ -131,3 +133,25 @@ export const SHARE_STATUS: Record<string, { label: string; tone: Tone }> = {
 };
 /** Fecha "YYYY-MM-DD" (sin hora) para mostrar, sin que la zona horaria la corra de día. */
 export const fmtDay = (d: string) => fmtDate(`${d.slice(0, 10)}T12:00:00`);
+
+// --- Fase 3: psiquiatría -------------------------------------------------
+export const CONTROLLED: Record<string, { label: string; short: string }> = {
+  NO: { label: 'No controlado', short: '' },
+  PSICOTROPICO_II_III: { label: 'Psicotrópico grupos II–III (receta retenida, se surte una vez)', short: 'Psicotrópico II–III' },
+  PSICOTROPICO_IV: { label: 'Psicotrópico grupo IV (hasta 3 surtidos en 6 meses)', short: 'Psicotrópico IV' },
+};
+export const MED_STATUS: Record<string, { label: string; tone: Tone }> = {
+  ACTIVO: { label: 'Activo', tone: 'green' },
+  SUSPENDIDO: { label: 'Suspendido', tone: 'amber' },
+  TERMINADO: { label: 'Terminado', tone: 'slate' },
+};
+export const RX_STATUS: Record<string, { label: string; tone: Tone }> = {
+  EMITIDA: { label: 'Emitida', tone: 'green' },
+  CANCELADA: { label: 'Cancelada', tone: 'red' },
+};
+export const STUDY_KIND: Record<string, string> = { LABORATORIO: 'Laboratorio', GABINETE: 'Gabinete', IMAGEN: 'Imagen', OTRO: 'Otro' };
+export const STUDY_STATUS: Record<string, { label: string; tone: Tone }> = {
+  SOLICITADO: { label: 'Pendiente de resultado', tone: 'amber' },
+  CON_RESULTADO: { label: 'Con resultado', tone: 'green' },
+  CANCELADO: { label: 'Cancelado', tone: 'slate' },
+};

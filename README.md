@@ -71,3 +71,10 @@ Las pruebas crean y borran bases de datos temporales.
 | GET | `/shares` · POST `/patients/:id/share-requests`, `/patients/:id/shares`, `/shares/:id/{propose,decline,revoke}` | Psicología y Psiquiatría |
 | POST | `/shares/:id/approve`, `/shares/:id/reject` | Dirección |
 | GET | `/notifications`, `/notifications/unread-count` · POST `/notifications/:id/read`, `/notifications/read-all?link=` | cada usuario, los suyos |
+| GET/PUT | `/clinic` (datos que se imprimen en recetas y solicitudes) | todos leen; Dirección edita |
+| GET/POST | `/patients/:id/prescriptions` · GET `/prescriptions/:id`, `/prescriptions/:id/pdf` | psiquiatría del equipo tratante emite; leen psiquiatría (actual o anterior) y Dirección |
+| POST | `/prescriptions/:id/cancel` | quien la emitió o Dirección |
+| GET | `/public/prescriptions/:code` (verificación del QR, sin sesión, sin datos del paciente) | público |
+| GET/POST | `/patients/:id/medications` · POST `/medications/:id/end` | lee todo el equipo tratante; registra y suspende psiquiatría del equipo |
+| GET/POST | `/patients/:id/studies` · GET `/studies/:id/pdf` · POST `/studies/:id/cancel` | solicita psiquiatría del equipo; leen el equipo tratante y Dirección; cancela quien lo solicitó o Dirección |
+| POST | `/studies/:id/result`, `/studies/:id/files` (PDF/JPG/PNG en base64, máx. 10 MB) · GET `/study-files/:id` | cualquier profesional del equipo tratante actual |

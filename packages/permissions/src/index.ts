@@ -58,12 +58,17 @@ export const PERMISSIONS = {
 
   // Evaluaciones y estudios (visibles para todo el equipo tratante)
   'psychometrics:write': [D, P, M],
-  'medical_studies:order': [D, M],
+  // Solicitar estudios y recetar es de psiquiatría (la base además exige ser del equipo tratante).
+  'medical_studies:order': [M],
   'medical_studies:read': [D, P, M],
+  'medical_studies:result': [D, P, M],        // el paciente suele traer el resultado a quien le toque
+  'medical_studies:cancel': [D, M],           // solo quien lo solicitó o Dirección
 
-  // Recetas
-  'prescriptions:write': [D, M],
+  // Recetas y medicamentos activos (los medicamentos los lee todo el equipo con clinical_shared:read)
+  'prescriptions:write': [M],
   'prescriptions:read': [D, M],
+  'prescriptions:cancel': [D, M],             // quien la emitió o Dirección
+  'medications:manage': [M],
 
   // Cartas: el profesional aprueba, Recepción imprime/envía
   'letters:draft': [D, R, P, M],

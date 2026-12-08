@@ -28,6 +28,11 @@ export class Client {
     if (sid) this.cookie = sid.split(';')[0];
     return { status: res.statusCode, body: res.body ? JSON.parse(res.body) : undefined };
   }
+  /** Respuesta sin interpretar (PDF, archivos). */
+  async raw(method: string, url: string) {
+    return this.app.getHttpAdapter().getInstance().inject({
+      method: method as any, url, headers: { cookie: this.cookie, 'x-forwarded-for': this.ip } });
+  }
 }
 
 export const totpFor = (secret: string, offsetSeconds = 0) =>

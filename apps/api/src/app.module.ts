@@ -27,6 +27,10 @@ import { ClinicalService } from './clinical/clinical.service';
 import { NotesService } from './clinical/notes.service';
 import { SharesService } from './clinical/shares.service';
 import { ClinicalController } from './clinical/clinical.controller';
+import { PrescriptionsService } from './psychiatry/prescriptions.service';
+import { MedicationsService } from './psychiatry/medications.service';
+import { StudiesService } from './psychiatry/studies.service';
+import { PsychiatryController } from './psychiatry/psychiatry.controller';
 
 @Controller('health')
 class HealthController {
@@ -41,12 +45,13 @@ export class AppModule {
       imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }])],
       controllers: [HealthController, AuthController, UsersController, AuditController, PatientsController,
         CatalogController, SchedulesController, AppointmentsController, RemindersController,
-        NotificationsController, ClinicalController],
+        NotificationsController, ClinicalController, PsychiatryController],
       providers: [
         { provide: APP_CONFIG, useValue: config },
         DbService, CryptoService, AuditService, AuthService, UsersService,
         PatientsService, AppointmentsService, RemindersService,
         NotificationsService, ClinicalService, NotesService, SharesService,
+        PrescriptionsService, MedicationsService, StudiesService,
         // Orden de guards: límite de peticiones → sesión/MFA → permisos por rol.
         { provide: APP_GUARD, useClass: ThrottlerGuard },
         { provide: APP_GUARD, useClass: SessionGuard },

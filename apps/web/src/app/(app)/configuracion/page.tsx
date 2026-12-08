@@ -8,12 +8,13 @@ import { useProfessionals, useRooms, useServiceTypes, professionalName } from '@
 import { BLOCK_KIND, DISCIPLINE, WEEKDAYS, fmtDateTime, toLocalInput } from '@/lib/labels';
 import { Alert, Badge, Button, Card, Checkbox, Empty, Field, Input, PageHeader, Select, Spinner, Table, Textarea, cx } from '@/components/ui';
 
-type Tab = 'horarios' | 'consultorios' | 'servicios' | 'mensajes';
+type Tab = 'horarios' | 'clinica' | 'consultorios' | 'servicios' | 'mensajes';
 
 export default function SettingsPage() {
   const can = useCan();
   const tabs: { id: Tab; label: string; show: boolean }[] = [
     { id: 'horarios', label: 'Horarios y bloqueos', show: can('agenda:manage_all', 'agenda:manage_own') },
+    { id: 'clinica', label: 'Datos de la clínica', show: can('settings:manage') },
     { id: 'consultorios', label: 'Consultorios', show: can('catalogs:manage') },
     { id: 'servicios', label: 'Servicios', show: can('catalogs:manage') },
     { id: 'mensajes', label: 'Mensajes', show: can('templates:manage') },
@@ -32,6 +33,7 @@ export default function SettingsPage() {
         ))}
       </div>
       {tab === 'horarios' && <Schedules />}
+      {tab === 'clinica' && <ClinicData />}
       {tab === 'consultorios' && <Rooms />}
       {tab === 'servicios' && <Services />}
       {tab === 'mensajes' && <Templates />}
@@ -164,6 +166,45 @@ function Blocks({ professionalId }: { professionalId: string }) {
           ))}
         </ul>
       )}
+    </Card>
+  );
+}
+
+interface Clinic { name: string; legal_name: string | null; rfc: string | null; address: string | null; phone: string | null; email: string | null }
+
+/** Encabezado de recetas y solicitudes de estudio. */
+function ClinicData() {
+  const qc = useQueryClient();
+  const q = useQuery<Clinic>({ queryKey: ['clinic'], queryFn: () => api('/clinic') });
+  const [draft, setDraft] = useState<Record<string, string> | null>(null);
+  const [msg, setMsg] = useState<{ tone: 'red' | 'green'; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (q.isLoading) return <Spinner />;
+  if (q.error || !q.data) return <Alert>{errorText(q.error)}</Alert>;
+  const c = q.data;
+  const d = draft ?? { name: c.name, legalName: c.legal_name ?? '', rfc: c.rfc ?? '', address: c.address ?? '', phone: c.phone ?? '', email: c.email ?? '' };
+  const set = (k: string, v: string) => setDraft({ ...d, [k]: v });
+  return (
+    <Card title="Datos de la clínica">
+      <form className="max-w-2xl space-y-4" onSubmit={async (e) => {
+        e.preventDefault(); setBusy(true); setMsg(null);
+        try { await api('/clinic', { method: 'PUT', body: d }); await qc.invalidateQueries({ queryKey: ['clinic'] }); setDraft(null);
+          setMsg({ tone: 'green', text: 'Guardado. Las recetas nuevas llevarán estos datos; las ya emitidas conservan los suyos.' }); }
+        catch (err) { setMsg({ tone: 'red', text: errorText(err) }); } finally { setBusy(false); } }}>
+        {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
+        <p className="text-sm text-slate-600">Se imprimen en el encabezado de recetas y solicitudes de estudio.</p>
+        <Field label="Nombre comercial"><Input value={d.name} onChange={(e) => set('name', e.target.value)} required /></Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Razón social"><Input value={d.legalName} onChange={(e) => set('legalName', e.target.value)} /></Field>
+          <Field label="RFC" hint="Persona moral: 12 caracteres."><Input value={d.rfc} onChange={(e) => set('rfc', e.target.value.toUpperCase())} maxLength={13} /></Field>
+        </div>
+        <Field label="Domicilio"><Input value={d.address} onChange={(e) => set('address', e.target.value)} placeholder="Calle, número, colonia, alcaldía o municipio, C.P." /></Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Teléfono"><Input value={d.phone} onChange={(e) => set('phone', e.target.value)} /></Field>
+          <Field label="Correo"><Input type="email" value={d.email} onChange={(e) => set('email', e.target.value)} /></Field>
+        </div>
+        <Button loading={busy}>Guardar</Button>
+      </form>
     </Card>
   );
 }

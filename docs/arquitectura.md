@@ -125,7 +125,7 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
 | 0 | Monorepo, esquema base, RLS, autenticación + MFA, sesiones, usuarios y roles, bitácora encadenada, pruebas | ✅ Hecha |
 | 1 | Pacientes, tutores (menores), status global y por asignación, equipo tratante, agenda (horarios, bloqueos, citas sin empalmes), vistas por rol, recordatorios manuales | ✅ API y pantallas |
 | 2 | Capa clínica compartida, notas con plantilla (firma y adendas), cifrado de notas, flujo de compartición (D4) | ✅ API y pantallas |
-| 3 | Psiquiatría: recetas con folio y PDF, medicamentos activos, estudios médicos | |
+| 3 | Psiquiatría: recetas con folio, PDF y verificación por QR, medicamentos activos, estudios médicos con resultados y archivos cifrados | ✅ API y pantallas |
 | 4 | Pruebas psicométricas, evaluación psicológica, cartas de status y alta (D3), consentimientos con firma | |
 | 5 | Cobros y caja, CFDI, videollamada Jitsi, recordatorios automáticos por WhatsApp y correo, tableros | |
 | 6 | Despliegue endurecido, respaldos probados, pentest, derechos ARCO | |
@@ -163,3 +163,35 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
 - **Tras el alta o la baja (D11):** el profesional conserva la lectura de sus notas y de la ficha, pero no escribe notas, adendas ni cambios en la ficha.
 - **Cifrado:** la ficha, las notas y las adendas se guardan cifradas con AES-256-GCM, cada una ligada a su registro. Una copia de la base sin la llave maestra no revela su contenido. Los diagnósticos (código y descripción) quedan sin cifrar para poder hacer estadísticas en el futuro.
 - **Avisos internos:** no llevan contenido clínico, solo quién, qué trámite y el enlace. Al abrir «Compartir notas» se marcan como leídos los que llevaban ahí.
+
+## 7. Reglas de psiquiatría (Fase 3)
+- **Quién hace qué:**
+  - **Recetar y solicitar estudios:** solo psiquiatría, y solo con pacientes de su equipo tratante actual. Dirección no receta.
+  - **Recetas:** las leen los psiquiatras que atienden o atendieron al paciente, y Dirección. Psicología no ve las recetas, pero sí la lista de **medicamentos activos** (capa compartida, D5).
+  - **Estudios y resultados:** los ve todo el equipo tratante (D5). El resultado lo puede registrar cualquier profesional del equipo actual, porque el paciente lo lleva a quien le toque. Se avisa a quien lo solicitó.
+  - **Recepción** no ve nada de esto.
+- **Cédula obligatoria:** para emitir una receta o una solicitud de estudios, el médico debe tener su **cédula profesional** registrada en Usuarios. Si la tiene, también se imprimen la especialidad, la cédula de especialidad y la institución.
+- **Folios** consecutivos por clínica, serie y año, por ejemplo `RX-2026-00001` y `EST-2026-00001`. Los genera la base de datos y un folio nunca se reutiliza.
+- **Recetas inmutables:**
+  - Al emitirse se guarda una **copia completa** (clínica, médico, paciente, medicamentos, indicaciones), cifrada y con **huella SHA-256**.
+  - El PDF se genera siempre a partir de esa copia: reimprimir da el mismo documento aunque después cambien los datos de la clínica o del médico.
+  - La base de datos rechaza cualquier cambio o borrado. Una receta solo se **cancela con motivo** (quien la emitió o Dirección), y conserva su folio. Su PDF lleva entonces el sello «CANCELADA».
+- **Verificación por QR:** el PDF lleva un código QR que apunta a `/verificar/<código>` (24 caracteres aleatorios).
+  - Esa página pública muestra solo lo que ya está impreso y no identifica al paciente: folio, fecha, médico, cédula, iniciales del paciente, clínica, si contiene psicotrópicos y si está vigente o cancelada.
+  - La página no muestra medicamentos y tiene su propio límite de consultas.
+- **Psicotrópicos:**
+  - Cada medicamento se marca como no controlado, psicotrópico de los grupos II–III o del grupo IV, y el PDF imprime la leyenda que corresponde.
+  - Los **estupefacientes (grupo I) no se emiten** en el sistema: requieren el recetario especial con código de barras de COFEPRIS.
+  - Las leyendas son un apoyo y deben validarse con el responsable sanitario de la clínica.
+- **La clínica nunca surte medicamentos:** no hay inventario ni dispensación. La receta y sus leyendas están dirigidas a la farmacia externa que surte.
+- **Medicamentos activos:**
+  - Se alimentan solos al emitir una receta, y una receta nueva del mismo fármaco **sustituye** el esquema anterior.
+  - Psiquiatría registra también los medicamentos indicados **fuera de la clínica**.
+  - Un registro no se edita: para cambiar la dosis se suspende y se registra el nuevo esquema, así queda el historial completo.
+  - Si se cancela una receta, sus medicamentos se suspenden cuando cancela el psiquiatra. Si cancela Dirección, se avisa al psiquiatra y los medicamentos quedan marcados «Receta cancelada: revisar».
+- **Estudios:**
+  - Una solicitud puede agrupar varios estudios (p. ej. «BH, QS, perfil tiroideo») y lleva justificación clínica e indicación de ayuno.
+  - No se edita: recibe un resultado o se cancela (solo quien la solicitó o Dirección, y nunca si ya tiene resultado).
+  - El resumen del resultado se guarda cifrado. Los archivos (PDF, JPG o PNG, hasta 10 MB y 10 por estudio) se verifican por contenido, se guardan cifrados con su huella y son de solo inserción.
+- **Tras el alta o la baja (D11):** el psiquiatra conserva la lectura de recetas y estudios, pero no emite, no solicita y no cambia medicamentos.
+- **Bitácora:** queda registrado cada consulta, emisión, impresión y cancelación de recetas, cada impresión de solicitudes y cada descarga de archivos.

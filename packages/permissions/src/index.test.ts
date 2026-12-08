@@ -11,6 +11,9 @@ test('Recepción no tiene ningún permiso clínico', () => {
 test('Psicología no emite recetas; Psiquiatría sí', () => {
   assert.equal(hasPermission(['PSICOLOGIA'], 'prescriptions:write'), false);
   assert.equal(hasPermission(['PSIQUIATRIA'], 'prescriptions:write'), true);
+  // Dirección no receta (no es su función clínica), pero sí puede cancelar una receta emitida
+  assert.equal(hasPermission(['DIRECCION'], 'prescriptions:write'), false);
+  assert.equal(hasPermission(['DIRECCION'], 'prescriptions:cancel'), true);
 });
 
 test('solo Dirección aprueba comparticiones y ve auditoría', () => {
