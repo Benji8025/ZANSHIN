@@ -40,7 +40,7 @@ TEST_PG_ADMIN_URL=postgres://postgres:postgres@localhost:5432/postgres pnpm test
 
 Las pruebas crean y borran bases de datos temporales.
 
-## Endpoints (Fase 0)
+## Endpoints
 
 | Método | Ruta | Quién |
 |---|---|---|
@@ -51,3 +51,12 @@ Las pruebas crean y borran bases de datos temporales.
 | GET/POST/PATCH | `/users`, `/users/:id` | Dirección |
 | POST | `/users/:id/reset-password`, `/users/:id/reset-mfa`, `/users/:id/revoke-sessions` | Dirección |
 | GET | `/audit` (filtros: `patientId`, `actorId`, `action`, `entityType`, `from`, `to`), `/audit/verify` | Dirección |
+| GET/POST/PATCH | `/patients`, `/patients/:id` (búsqueda por nombre, teléfono o CURP; filtros por status y profesional) | Recepción y Dirección; los clínicos solo ven a sus pacientes |
+| POST | `/patients/:id/status` · GET `/patients/:id/status-history` | Recepción, Dirección y el equipo tratante |
+| POST | `/patients/:id/guardians` · PATCH/DELETE `/guardians/:id` | Recepción y Dirección |
+| POST | `/patients/:id/assignments` · `/assignments/:id/status` | Recepción y Dirección; cada profesional cambia el status de su propia asignación |
+| GET/POST/PATCH | `/rooms`, `/service-types` · GET/PUT `/message-templates` | todos leen; Dirección edita |
+| GET/PUT | `/schedules`, `/schedules/:professionalId` · GET/POST/DELETE `/blocks` | Recepción y Dirección, o el propio profesional |
+| GET/POST/PATCH | `/appointments`, `/appointments/:id`, `/appointments/:id/status`, `/appointments/:id/history` | Recepción y Dirección todas; cada profesional las suyas |
+| GET | `/availability?professionalId&date&serviceTypeId` | Recepción y Dirección, o el propio profesional |
+| GET | `/reminders/pending?date` · POST `/appointments/:id/reminders` · PATCH `/reminders/:id` | Recepción y Dirección |

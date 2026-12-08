@@ -13,6 +13,14 @@ import { PolicyGuard } from './policy/policy.guard';
 import { Public } from './policy/policy.decorators';
 import { UsersService } from './users/users.service';
 import { UsersController } from './users/users.controller';
+import { PatientsService } from './patients/patients.service';
+import { PatientsController } from './patients/patients.controller';
+import { CatalogController } from './catalog/catalog.controller';
+import { SchedulesController } from './agenda/schedules.controller';
+import { AppointmentsService } from './agenda/appointments.service';
+import { AppointmentsController } from './agenda/appointments.controller';
+import { RemindersService } from './reminders/reminders.service';
+import { RemindersController } from './reminders/reminders.controller';
 
 @Controller('health')
 class HealthController {
@@ -25,10 +33,12 @@ export class AppModule {
     return {
       module: AppModule,
       imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }])],
-      controllers: [HealthController, AuthController, UsersController, AuditController],
+      controllers: [HealthController, AuthController, UsersController, AuditController, PatientsController,
+        CatalogController, SchedulesController, AppointmentsController, RemindersController],
       providers: [
         { provide: APP_CONFIG, useValue: config },
         DbService, CryptoService, AuditService, AuthService, UsersService,
+        PatientsService, AppointmentsService, RemindersService,
         // Orden de guards: límite de peticiones → sesión/MFA → permisos por rol.
         { provide: APP_GUARD, useClass: ThrottlerGuard },
         { provide: APP_GUARD, useClass: SessionGuard },

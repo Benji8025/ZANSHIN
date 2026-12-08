@@ -5,6 +5,7 @@ import fastifyCookie from '@fastify/cookie';
 import { randomUUID } from 'node:crypto';
 import { AppModule } from './app.module';
 import { AppConfig } from './config';
+import { AppExceptionFilter } from './common/pg-exception.filter';
 
 export async function createApp(config: AppConfig): Promise<NestFastifyApplication> {
   const adapter = new FastifyAdapter({ trustProxy: true, bodyLimit: 1_000_000, genReqId: () => randomUUID() });
@@ -12,6 +13,7 @@ export async function createApp(config: AppConfig): Promise<NestFastifyApplicati
     logger: process.env.NODE_ENV === 'test' ? false : ['error', 'warn', 'log'],
   });
   await app.register(fastifyCookie);
+  app.useGlobalFilters(new AppExceptionFilter());
   app.enableCors({ origin: config.WEB_ORIGIN, credentials: true });
 
   const fastify = app.getHttpAdapter().getInstance();

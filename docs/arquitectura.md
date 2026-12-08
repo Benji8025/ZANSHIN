@@ -15,6 +15,7 @@ Documento vivo. Cada decisión lleva fecha y motivo.
 | D7 | Escala | Una clínica, una sede. 12 psicólogos, 2 psiquiatras, 1 Dirección, 1 Recepción (16 usuarios). El esquema ya trae `clinic_id` para crecer a SaaS. |
 | D8 | Presupuesto | Infraestructura **gratuita o casi gratuita** (ver §3). |
 | D9 | Alcance | Se agregan **cobros, facturación CFDI 4.0 y videollamada** (5–6 llamadas simultáneas). |
+| D10 | Facturación | Factura **solo la clínica**, con **un RFC de persona moral** (aún en trámite). El módulo CFDI se configura con un emisor único; el RFC y el certificado (CSD) se cargan cuando existan. |
 
 ## 2. Stack
 
@@ -103,10 +104,8 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
 
 ### Facturación CFDI 4.0
 - Se necesita un **PAC** con API (por ejemplo Facturapi, Facturama o SW Sapien). Se paga por folio o por paquete, sin servidor propio.
-- **Pendiente de definir con su contador:**
-  1. ¿Factura la clínica (un RFC) o cada profesional (varios RFC emisores)?
-  2. El régimen fiscal y el tratamiento de IVA de los servicios de psicología y psiquiatría.
-  3. Las claves de producto/servicio del SAT.
+- **Emisor único: la clínica, persona moral (D10).** Hace falta su RFC, su régimen fiscal y su Certificado de Sello Digital (CSD) del SAT.
+- **Pendiente con su contador:** el tratamiento de IVA de los servicios de psicología y psiquiatría prestados por una persona moral, y las claves de producto/servicio del SAT.
 
 ### Costo mensual estimado
 | Concepto | Costo |
@@ -123,9 +122,21 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
 | Fase | Contenido | Estado |
 |---|---|---|
 | 0 | Monorepo, esquema base, RLS, autenticación + MFA, sesiones, usuarios y roles, bitácora encadenada, pruebas | ✅ Hecha |
-| 1 | Pacientes, tutores (menores), status global y por asignación, equipo tratante, agenda (horarios, bloqueos, citas sin empalmes), vistas por rol, recordatorios manuales, **frontend** | Siguiente |
+| 1 | Pacientes, tutores (menores), status global y por asignación, equipo tratante, agenda (horarios, bloqueos, citas sin empalmes), vistas por rol, recordatorios manuales | ✅ API hecha · 🔜 pantallas (frontend) |
 | 2 | Capa clínica compartida, notas con plantilla (firma y adendas), cifrado de notas, flujo de compartición (D4) | |
 | 3 | Psiquiatría: recetas con folio y PDF, medicamentos activos, estudios médicos | |
 | 4 | Pruebas psicométricas, evaluación psicológica, cartas de status y alta (D3), consentimientos con firma | |
 | 5 | Cobros y caja, CFDI, videollamada Jitsi, recordatorios automáticos por WhatsApp y correo, tableros | |
 | 6 | Despliegue endurecido, respaldos probados, pentest, derechos ARCO | |
+
+## 5. Reglas de la agenda (Fase 1)
+- **Sin empalmes**, garantizado por la base de datos: un profesional, un consultorio o un paciente no pueden tener dos citas vigentes a la misma hora. Las canceladas liberan el horario.
+- **Horario laboral:** una cita fuera de la jornada o dentro de un bloqueo se rechaza (`FUERA_DE_HORARIO`), salvo que se fuerce con `allowOutsideSchedule`.
+- Al **cambiar un horario** se cierra el anterior desde la fecha indicada; no se borra, para conservar el historial.
+- **Reprogramar** una cita confirmada la regresa a "programada", para que se vuelva a confirmar.
+- La **primera asistencia** cambia al paciente de "pendiente de primera vez" a "activo".
+- Si Recepción agenda con un profesional que aún no atiende al paciente, **lo asigna automáticamente** al equipo tratante. Un profesional solo agenda a sus propios pacientes.
+- Al dar **alta o baja** en una asignación, esta se cierra y el profesional deja de ver al paciente.
+  - Pendiente para la Fase 2: si debe conservar acceso de solo lectura a las notas que él mismo escribió.
+- **Recordatorios** (D6): a un adulto se le escribe a él; a un menor, solo a sus tutores marcados como "recibe recordatorios". El mensaje lleva únicamente datos administrativos.
+- **Datos administrativos vs. clínicos:** los clínicos solo pueden cambiar el **status** de sus pacientes. Un trigger en la base impide que modifiquen datos administrativos aunque la API tuviera un error.
