@@ -12,6 +12,9 @@ packages/permissions/  Matriz de permisos por rol (la usan la API y el frontend)
 db/migrations/         Migraciones SQL (esquema, RLS, auditoría)
 db/scripts/            migrate.mjs, seed.mjs
 db/tests/              Pruebas de seguridad a nivel base de datos (RLS)
+deploy/                Imágenes Docker, docker-compose de producción y Caddy (ver docs/despliegue.md)
+ops/backup/, ops/systemd/  Respaldos cifrados y prueba de restauración (ver docs/operacion.md)
+ops/security/check.sh  Revisión automática de cabeceras, cookies, rutas protegidas y límites (ver docs/seguridad.md)
 ```
 
 ## Arranque local

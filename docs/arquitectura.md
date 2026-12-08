@@ -136,7 +136,7 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
 | 3 | Psiquiatría: recetas con folio, PDF y verificación por QR, medicamentos activos, estudios médicos con resultados y archivos cifrados | ✅ API y pantallas |
 | 4 | Pruebas psicométricas, evaluación psicológica, cartas de status y alta (D3), consentimientos con firma | ✅ API y pantallas |
 | 5 | Cobros y caja, CFDI, videollamada Jitsi, recordatorios automáticos por WhatsApp y correo, tableros | ✅ Hecha (5a cobros y caja · 5b videollamada · 5c recordatorios · 5d facturación · 5e tableros) |
-| 6 | Despliegue endurecido, respaldos probados, pentest, derechos ARCO | En curso (6a derechos ARCO ✅ · 6b respaldos ✅, ver [operacion.md](operacion.md)) |
+| 6 | Despliegue endurecido, respaldos probados, pentest, derechos ARCO | ✅ Hecha (6a derechos ARCO · 6b respaldos, ver [operacion.md](operacion.md) · 6c despliegue y revisión de seguridad, ver [despliegue.md](despliegue.md) y [seguridad.md](seguridad.md)). Falta la prueba de penetración externa antes de abrir con pacientes reales |
 
 ## 5. Reglas de la agenda (Fase 1)
 - **Sin empalmes**, garantizado por la base de datos: un profesional, un consultorio o un paciente no pueden tener dos citas vigentes a la misma hora. Las canceladas liberan el horario.

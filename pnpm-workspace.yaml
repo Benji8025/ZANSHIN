@@ -6,3 +6,7 @@ onlyBuiltDependencies:
   - argon2
   - "@swc/core"
   - esbuild
+# Next 15 fija postcss 8.4.31 (avisos GHSA de lectura de .map). Solo procesa nuestro CSS al compilar,
+# pero se sube igual para que `pnpm audit` quede limpio.
+overrides:
+  "next>postcss": ^8.5.23

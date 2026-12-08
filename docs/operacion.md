@@ -86,7 +86,7 @@ Imprime `backup-direccion.key` y `MASTER_KEY_V1`, guarda el papel en la caja fue
 
 ## 4. Recuperación ante desastre (servidor perdido)
 
-1. Levanta un servidor nuevo con la guía de despliegue y la **misma versión** de la aplicación (o una posterior: las migraciones avanzan solas).
+1. Levanta un servidor nuevo con la [guía de despliegue](despliegue.md) y la **misma versión** de la aplicación (o una posterior: las migraciones avanzan solas).
 2. Descarga el respaldo más reciente y su `.json` desde el almacenamiento externo:
    ```bash
    rclone copy respaldo:clinica-respaldos/ ./ --include "clinica-AAAAMMDD*"
@@ -100,7 +100,7 @@ Imprime `backup-direccion.key` y `MASTER_KEY_V1`, guarda el papel en la caja fue
    ```bash
    age --decrypt --identity /media/usb/backup-direccion.key clinica-AAAAMMDDTHHMMSSZ.dump.age | pg_restore --no-owner --dbname "$DATABASE_OWNER_URL"
    ```
-5. Corre las migraciones (crean el rol de la API y aplican lo que falte), y pon en `/etc/clinica/api.env` la **misma** `MASTER_KEY_V1` del papel.
+5. Corre las migraciones (crean el rol de la API y aplican lo que falte), y pon en `deploy/.env.prod` la **misma** `MASTER_KEY_V1` del papel.
 6. Arranca la API y entra con un usuario de Dirección. Revisa la bitácora y abre una nota y un archivo cifrados.
 7. Genera llaves age nuevas para el servidor nuevo (la de Dirección se conserva) y reactiva los temporizadores.
 
