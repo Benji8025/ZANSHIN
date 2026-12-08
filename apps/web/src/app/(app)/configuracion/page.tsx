@@ -37,7 +37,7 @@ export default function SettingsPage() {
       {tab === 'horarios' && <Schedules />}
       {tab === 'clinica' && <ClinicData />}
       {tab === 'consultorios' && <Rooms />}
-      {tab === 'servicios' && <Services />}
+      {tab === 'servicios' && <><Services />{can('settings:manage') && <div className="mt-4"><BillingSettings /></div>}</>}
       {tab === 'mensajes' && <Templates />}
       {tab === 'cartas' && <LetterTemplates />}
       {tab === 'consentimientos' && <ConsentTemplates />}
@@ -268,12 +268,53 @@ function Services() {
             <td className="px-3 py-2">{s.name}{s.is_first_visit && <span className="ml-2"><Badge tone="amber">1ª vez</Badge></span>}</td>
             <td className="px-3 py-2">{DISCIPLINE[s.discipline]}</td>
             <td className="px-3 py-2">{s.duration_minutes} min</td>
-            <td className="px-3 py-2">{s.price_mxn ? `$${Number(s.price_mxn).toLocaleString('es-MX')}` : '—'}</td>
+            <td className="px-3 py-2"><PriceCell id={s.id} price={s.price_mxn} onSaved={refresh} onError={setError} /></td>
             <td className="px-3 py-2"><Checkbox label="" checked={s.active} onChange={async (active) => {
               try { await api(`/service-types/${s.id}`, { method: 'PATCH', body: { active } }); refresh(); } catch (err) { setError(errorText(err)); } }} /></td>
           </tr>
         ))}
       </Table>
+    </Card>
+  );
+}
+
+/** Precio editable en línea: es el que se carga al marcar «Asistió». Cambiarlo no altera cargos ya hechos. */
+function PriceCell({ id, price, onSaved, onError }: { id: string; price: string | null; onSaved: () => void; onError: (e: string) => void }) {
+  const [v, setV] = useState(price ? String(Number(price)) : '');
+  useEffect(() => setV(price ? String(Number(price)) : ''), [price]);
+  async function save() {
+    const next = v === '' ? null : Number(v);
+    if (next === (price === null ? null : Number(price))) return;
+    try { await api(`/service-types/${id}`, { method: 'PATCH', body: { priceMxn: next } }); onSaved(); } catch (err) { onError(errorText(err)); }
+  }
+  return (
+    <div className="relative w-32">
+      <span className="pointer-events-none absolute inset-y-0 left-2 flex items-center text-xs text-slate-500">$</span>
+      <Input aria-label="Precio" type="number" min={0} step="0.01" className="pl-5 tabular-nums" placeholder="Sin precio" value={v}
+        onChange={(e) => setV(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
+    </div>
+  );
+}
+
+function BillingSettings() {
+  const q = useQuery<{ noShowFeePct: number }>({ queryKey: ['billing-settings'], queryFn: () => api('/billing/settings') });
+  const [pct, setPct] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ tone: 'red' | 'green'; text: string } | null>(null);
+  if (!q.data) return null;
+  const value = pct ?? String(q.data.noShowFeePct);
+  return (
+    <Card title="Cobros">
+      <form className="flex flex-wrap items-end gap-3" onSubmit={async (e) => {
+        e.preventDefault(); setMsg(null);
+        try { await api('/billing/settings', { method: 'PUT', body: { noShowFeePct: Number(value) } }); await q.refetch(); setPct(null);
+          setMsg({ tone: 'green', text: 'Guardado. Aplica a las inasistencias que se marquen de ahora en adelante.' }); }
+        catch (err) { setMsg({ tone: 'red', text: errorText(err) }); } }}>
+        <Field label="Cuota por inasistencia (% del precio del servicio)" hint="0 = no se cobran las inasistencias. Se carga al marcar la cita como «No asistió».">
+          <Input type="number" min={0} max={100} step={5} className="w-32" value={value} onChange={(e) => setPct(e.target.value)} />
+        </Field>
+        <Button>Guardar</Button>
+      </form>
+      {msg && <div className="mt-3"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
     </Card>
   );
 }

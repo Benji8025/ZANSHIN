@@ -52,6 +52,10 @@ export const AUDIT_ACTION: Record<string, string> = {
   REPORT_SIGNED: 'Firmó informe de evaluación', REPORT_PRINTED: 'Imprimió informe de evaluación',
   LETTER_APPROVED: 'Aprobó carta', LETTER_PRINTED: 'Imprimió carta', LETTER_CANCELLED: 'Canceló carta',
   CONSENT_SIGNED: 'Recabó consentimiento firmado', CONSENT_PRINTED: 'Imprimió consentimiento', CONSENT_REVOKED: 'Revocó consentimiento',
+  CHARGE_CREATED: 'Registró cargo', CHARGE_DISCOUNTED: 'Aplicó descuento', CHARGE_CANCELLED: 'Canceló cargo',
+  PACKAGE_SOLD: 'Vendió paquete', PACKAGE_CANCELLED: 'Canceló paquete', PAYMENT_RECEIVED: 'Registró pago', PAYMENT_VOIDED: 'Anuló pago',
+  RECEIPT_PRINTED: 'Imprimió recibo', CASH_OPENED: 'Abrió caja', CASH_CLOSED: 'Hizo corte de caja',
+  BILLING_SETTINGS_UPDATED: 'Cambió política de cobro',
 };
 
 export type Tone = 'slate' | 'green' | 'blue' | 'amber' | 'red' | 'violet';

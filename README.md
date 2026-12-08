@@ -91,3 +91,10 @@ Las pruebas crean y borran bases de datos temporales.
 | GET | `/patients/:id/consents` (firmados, pendientes y tutores que pueden firmar) · GET `/consents/:id/pdf` | Recepción, Dirección y el equipo tratante |
 | POST | `/patients/:id/consents/preview`, `/patients/:id/consents` (firma PNG en base64) | Recepción, Dirección y el equipo tratante actual |
 | POST | `/consents/:id/revoke` | Recepción y Dirección |
+| GET | `/patients/:id/account` (saldo, cargos con lo pagado, pagos, paquetes y asistencias sin cargo) | Recepción y Dirección |
+| POST | `/patients/:id/charges` (concepto libre o `appointmentId` de una asistencia sin precio) · `/charges/:id/discount` · `/charges/:id/cancel` | Recepción y Dirección |
+| POST | `/patients/:id/packages` · `/packages/:id/cancel` (solo sin sesiones usadas) | Recepción y Dirección |
+| POST | `/patients/:id/payments` (folio `REC-`) · `/payments/:id/void` · GET `/payments/:id/receipt.pdf` | Recepción y Dirección |
+| GET/POST | `/cash/current`, `/cash/open`, `/cash/close` (corte con conteo) · GET `/cash/sessions`, `/cash/sessions/:id` | Recepción y Dirección |
+| GET | `/billing/pending` (pacientes con adeudo y asistencias sin cargo) | Recepción y Dirección |
+| GET/PUT | `/billing/settings` (cuota por inasistencia, %) | leen Recepción y Dirección; edita Dirección |

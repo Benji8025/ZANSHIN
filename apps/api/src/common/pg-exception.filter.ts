@@ -10,6 +10,8 @@ const CONSTRAINT_MESSAGES: Record<string, string> = {
   patients_curp_bidx: 'Ya existe un paciente con esa CURP',
   note_shares_one_open: 'Ya hay una solicitud o propuesta abierta entre esos profesionales para este paciente',
   clinical_notes_one_per_appointment: 'Ya existe tu nota de esa cita',
+  cash_sessions_one_open: 'Ya hay una caja abierta',
+  charges_one_per_appointment: 'Esa cita ya tiene un cargo',
 };
 
 /** Traduce errores de PostgreSQL a respuestas HTTP comprensibles, sin filtrar detalles internos. */

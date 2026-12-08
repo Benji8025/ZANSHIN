@@ -127,7 +127,7 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
 | 2 | Capa clínica compartida, notas con plantilla (firma y adendas), cifrado de notas, flujo de compartición (D4) | ✅ API y pantallas |
 | 3 | Psiquiatría: recetas con folio, PDF y verificación por QR, medicamentos activos, estudios médicos con resultados y archivos cifrados | ✅ API y pantallas |
 | 4 | Pruebas psicométricas, evaluación psicológica, cartas de status y alta (D3), consentimientos con firma | ✅ API y pantallas |
-| 5 | Cobros y caja, CFDI, videollamada Jitsi, recordatorios automáticos por WhatsApp y correo, tableros | |
+| 5 | Cobros y caja, CFDI, videollamada Jitsi, recordatorios automáticos por WhatsApp y correo, tableros | 🟡 Cobros y caja hechos (5a) |
 | 6 | Despliegue endurecido, respaldos probados, pentest, derechos ARCO | |
 
 ## 5. Reglas de la agenda (Fase 1)
@@ -231,3 +231,30 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
   - Se marcan como **pendientes** el aviso de privacidad y el consentimiento de cada disciplina que atiende hoy al paciente.
   - Los recaban Recepción, Dirección o el equipo tratante actual. **Revocar** (con motivo) es de Recepción y Dirección, y el documento firmado se conserva.
   - Los textos de ejemplo deben revisarse con el asesor legal de la clínica.
+
+## 9. Cobros y caja (Fase 5a)
+
+- **Quién:** solo Recepción y Dirección ven cuentas y cobran. Los clínicos no ven montos ni saldos; la base lo exige con RLS.
+- **Cargos automáticos:**
+  - Al marcar una cita como **«Asistió»**, la base crea el cargo de la sesión con el precio del servicio, sin importar quién la marque.
+  - Si el status se corrige (por ejemplo a «No asistió»), el cargo automático se cancela con el motivo, y se aplica la regla del nuevo status.
+  - **Inasistencia:** se cobra un porcentaje del precio configurable por Dirección (0 % = no se cobra, valor inicial).
+  - **Servicio sin precio:** no se genera cargo y la cita aparece en «Asistencias sin cargo» para que Recepción la cobre a mano.
+  - Cambiar el precio de un servicio no altera los cargos ya hechos.
+- **Cargos manuales** con concepto libre (reposición de constancia, etc.). Un cargo no se edita ni se borra: solo admite **descuento con motivo**, que no se puede reducir, o **cancelación con motivo**.
+- **Paquetes de sesiones:**
+  - Se cobran completos al venderse.
+  - Cada sesión a la que asiste el paciente se descuenta sola (queda como cargo con descuento total) hasta agotarlos o hasta su vigencia.
+  - Pueden cubrir un servicio concreto o cualquiera de la disciplina.
+  - Solo se cancela un paquete sin sesiones usadas, y se cancela junto con su cargo.
+- **Pagos:**
+  - Efectivo, transferencia, tarjeta de débito o crédito (terminal de terceros) u otro, con referencia o autorización y quién pagó (útil con menores).
+  - Cada pago recibe folio `REC-AAAA-NNNNN` y un **recibo en PDF** con el importe en letra. El recibo aclara que **no es CFDI**.
+  - La base aplica los pagos a los cargos más antiguos (FIFO). Lo que sobra queda como **saldo a favor** y se aplica solo al siguiente cargo.
+  - Un pago no se edita: se **anula con motivo** y lo que cubría vuelve a quedar pendiente. El efectivo de una caja ya cortada no se anula; se corrige con un cargo o un descuento.
+- **Caja:**
+  - Una sola caja abierta por clínica, con fondo inicial. El efectivo solo se recibe con caja abierta; transferencias y tarjetas no la requieren.
+  - El **corte** muestra lo cobrado en el turno por forma de pago y el efectivo esperado (fondo más efectivo). Se captura lo contado y, si hay diferencia, una explicación obligatoria.
+  - Una caja cerrada ya no cambia.
+- La bitácora registra cargos, descuentos, cancelaciones, paquetes, pagos, anulaciones, recibos impresos, aperturas y cortes, sin datos clínicos.
+- **Pendiente de definir con la clínica:** si se pagan honorarios a profesionales por sesión (reporte de liquidación) y si las inasistencias se cobran.

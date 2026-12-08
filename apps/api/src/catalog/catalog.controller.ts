@@ -9,15 +9,20 @@ import { ZodPipe } from '../common/zod.pipe';
 import { clinicSchema } from '../psychiatry/psychiatry.schemas';
 
 const uuid = new ParseUUIDPipe();
-const roomSchema = z.object({ name: z.string().trim().min(1).max(80), active: z.boolean().default(true) });
-const serviceSchema = z.object({
+// Los esquemas de edición (PATCH) no llevan valores por defecto: en zod 4, `.partial()` los
+// conserva y una edición parcial (p. ej. solo el precio) reactivaría o desmarcaría campos.
+const roomPatch = z.object({ name: z.string().trim().min(1).max(80), active: z.boolean() }).partial();
+const roomSchema = roomPatch.required({ name: true }).extend({ active: z.boolean().default(true) });
+const servicePatch = z.object({
   name: z.string().trim().min(2).max(120),
   discipline: z.enum(['PSICOLOGIA', 'PSIQUIATRIA']),
   durationMinutes: z.number().int().min(10).max(240),
-  isFirstVisit: z.boolean().default(false),
-  priceMxn: z.number().nonnegative().max(1_000_000).nullable().optional(),
-  active: z.boolean().default(true),
-});
+  isFirstVisit: z.boolean(),
+  priceMxn: z.number().nonnegative().max(1_000_000).nullable(),
+  active: z.boolean(),
+}).partial();
+const serviceSchema = servicePatch.required({ name: true, discipline: true, durationMinutes: true })
+  .extend({ isFirstVisit: z.boolean().default(false), active: z.boolean().default(true) });
 const templateSchema = z.object({ body: z.string().trim().min(10).max(1000), active: z.boolean().default(true) });
 
 /** Catálogos de la clínica: lectura para todo el personal, edición solo Dirección. */
@@ -62,7 +67,7 @@ export class CatalogController {
   @Patch('rooms/:id')
   @RequirePermissions('catalogs:manage')
   updateRoom(@CurrentActor() a: Actor, @Meta() m: RequestMeta, @Param('id', uuid) id: string,
-             @Body(new ZodPipe(roomSchema.partial())) b: Partial<z.infer<typeof roomSchema>>) {
+             @Body(new ZodPipe(roomPatch)) b: z.infer<typeof roomPatch>) {
     return this.db.asActor(a, m, async (db) => {
       const { rows: [r] } = await db.query(
         'UPDATE rooms SET name = coalesce($2, name), active = coalesce($3, active) WHERE id = $1 RETURNING id, name, active',
@@ -91,7 +96,7 @@ export class CatalogController {
   @Patch('service-types/:id')
   @RequirePermissions('catalogs:manage')
   updateService(@CurrentActor() a: Actor, @Meta() m: RequestMeta, @Param('id', uuid) id: string,
-                @Body(new ZodPipe(serviceSchema.partial())) b: Partial<z.infer<typeof serviceSchema>>) {
+                @Body(new ZodPipe(servicePatch)) b: z.infer<typeof servicePatch>) {
     return this.db.asActor(a, m, async (db) => {
       const { rows: [r] } = await db.query(
         `UPDATE service_types SET name = coalesce($2, name), duration_minutes = coalesce($3, duration_minutes),
