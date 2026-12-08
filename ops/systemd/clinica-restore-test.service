@@ -1,0 +1,16 @@
+[Unit]
+Description=Prueba de restauración del respaldo más reciente
+After=clinica-backup.service
+OnFailure=clinica-alerta@%n.service
+
+[Service]
+Type=oneshot
+User=clinica-backup
+EnvironmentFile=/etc/clinica/backup.env
+EnvironmentFile=/etc/clinica/restore-test.env
+ExecStart=/opt/clinica/ops/backup/restore-test.sh
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadOnlyPaths=/var/backups/clinica
