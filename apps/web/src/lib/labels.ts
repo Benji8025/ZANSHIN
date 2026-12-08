@@ -58,6 +58,9 @@ export const AUDIT_ACTION: Record<string, string> = {
   BILLING_SETTINGS_UPDATED: 'Cambió política de cobro',
   REMINDER_CONFIRMED: 'Confirmó cita desde el recordatorio', REMINDER_CANCELLED: 'Canceló cita desde el recordatorio',
   REMINDER_SETTINGS_UPDATED: 'Cambió recordatorios automáticos',
+  INVOICE_ISSUED: 'Timbró factura', INVOICE_CANCELLED: 'Canceló factura', INVOICE_CANCEL_REQUESTED: 'Pidió cancelar factura',
+  INVOICE_REPLACED: 'Sustituyó factura', INVOICE_EMAILED: 'Envió factura por correo', INVOICE_DOWNLOADED: 'Descargó factura',
+  TAX_PROFILE_CREATED: 'Capturó datos fiscales', TAX_PROFILE_ARCHIVED: 'Archivó datos fiscales', INVOICING_SETTINGS_UPDATED: 'Cambió datos fiscales de la clínica',
 };
 
 export type Tone = 'slate' | 'green' | 'blue' | 'amber' | 'red' | 'violet';

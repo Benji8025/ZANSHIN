@@ -6,9 +6,10 @@ import { api, errorText } from '@/lib/api';
 import { useCan, useMe } from '@/lib/session';
 import { useProfessionals, useRooms, useServiceTypes, professionalName } from '@/lib/queries';
 import { BLOCK_KIND, CONSENT_KIND, DISCIPLINE, LETTER_KIND, WEEKDAYS, fmtDateTime, toLocalInput } from '@/lib/labels';
+import { InvoicingSettings } from '@/components/invoicing';
 import { Alert, Badge, Button, Card, Checkbox, Empty, Field, Input, PageHeader, Select, Spinner, Table, Textarea, cx } from '@/components/ui';
 
-type Tab = 'horarios' | 'clinica' | 'consultorios' | 'servicios' | 'mensajes' | 'cartas' | 'consentimientos';
+type Tab = 'horarios' | 'clinica' | 'consultorios' | 'servicios' | 'facturacion' | 'mensajes' | 'cartas' | 'consentimientos';
 
 export default function SettingsPage() {
   const can = useCan();
@@ -17,6 +18,7 @@ export default function SettingsPage() {
     { id: 'clinica', label: 'Datos de la clínica', show: can('settings:manage') },
     { id: 'consultorios', label: 'Consultorios', show: can('catalogs:manage') },
     { id: 'servicios', label: 'Servicios', show: can('catalogs:manage') },
+    { id: 'facturacion', label: 'Facturación', show: can('settings:manage') },
     { id: 'mensajes', label: 'Mensajes', show: can('templates:manage') },
     { id: 'cartas', label: 'Plantillas de cartas', show: can('templates:manage') },
     { id: 'consentimientos', label: 'Consentimientos', show: can('templates:manage') },
@@ -38,6 +40,7 @@ export default function SettingsPage() {
       {tab === 'clinica' && <ClinicData />}
       {tab === 'consultorios' && <Rooms />}
       {tab === 'servicios' && <><Services />{can('settings:manage') && <div className="mt-4"><BillingSettings /></div>}</>}
+      {tab === 'facturacion' && <InvoicingSettings />}
       {tab === 'mensajes' && <>{can('settings:manage') && <div className="mb-4"><AutoReminderSettings /></div>}<Templates /></>}
       {tab === 'cartas' && <LetterTemplates />}
       {tab === 'consentimientos' && <ConsentTemplates />}

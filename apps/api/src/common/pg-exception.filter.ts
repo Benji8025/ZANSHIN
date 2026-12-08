@@ -12,6 +12,10 @@ const CONSTRAINT_MESSAGES: Record<string, string> = {
   clinical_notes_one_per_appointment: 'Ya existe tu nota de esa cita',
   cash_sessions_one_open: 'Ya hay una caja abierta',
   charges_one_per_appointment: 'Esa cita ya tiene un cargo',
+  invoices_one_global: 'Ya hay una factura global vigente de ese mes',
+  invoice_items_payment_invoiced: 'El pago ya está en una factura vigente',
+  payments_invoiced: 'El pago está facturado: cancela primero la factura',
+  invoices_clinic_id_series_folio_key: 'Ese folio de factura ya existe; revisa la serie en Configuración',
 };
 
 /** Traduce errores de PostgreSQL a respuestas HTTP comprensibles, sin filtrar detalles internos. */

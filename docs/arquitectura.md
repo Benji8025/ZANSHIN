@@ -127,7 +127,7 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
 | 2 | Capa clínica compartida, notas con plantilla (firma y adendas), cifrado de notas, flujo de compartición (D4) | ✅ API y pantallas |
 | 3 | Psiquiatría: recetas con folio, PDF y verificación por QR, medicamentos activos, estudios médicos con resultados y archivos cifrados | ✅ API y pantallas |
 | 4 | Pruebas psicométricas, evaluación psicológica, cartas de status y alta (D3), consentimientos con firma | ✅ API y pantallas |
-| 5 | Cobros y caja, CFDI, videollamada Jitsi, recordatorios automáticos por WhatsApp y correo, tableros | 🟡 Cobros y caja (5a), videollamada (5b) y recordatorios automáticos (5c) hechos |
+| 5 | Cobros y caja, CFDI, videollamada Jitsi, recordatorios automáticos por WhatsApp y correo, tableros | 🟡 Cobros y caja (5a), videollamada (5b), recordatorios automáticos (5c) y facturación (5d) hechos |
 | 6 | Despliegue endurecido, respaldos probados, pentest, derechos ARCO | |
 
 ## 5. Reglas de la agenda (Fase 1)
@@ -301,3 +301,28 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
 - **Correo:** Brevo (300 correos diarios gratis) con `BREVO_API_KEY`, `EMAIL_FROM` y `EMAIL_FROM_NAME`. El remitente debe estar verificado en Brevo.
 - **Modo simulado:** con `MESSAGING_DRIVER=simulado` (por omisión) nada sale a internet; sirve para desarrollo y pruebas.
 - **Bitácora:** cambios de configuración y cada confirmación o cancelación desde el recordatorio.
+
+## 12. Facturación CFDI 4.0 (Fase 5d)
+
+- **Qué se factura:** lo cobrado, como «pago en una sola exhibición» (PUE). No hay facturas a crédito (PPD) ni complementos de pago.
+- **Factura a nombre del paciente:**
+  - Recepción la timbra desde la cuenta del paciente, sobre un recibo de pago, con los datos fiscales que elija. Un paciente puede tener varios (él mismo, su madre o padre, una empresa).
+  - Los conceptos son los cargos que cubrió ese pago, con la clave SAT y el IVA de cada servicio (o los de la clínica).
+  - Se envían PDF y XML al correo de esos datos fiscales, si lo hay.
+  - No se factura:
+    - Un pago con saldo sin aplicar (anticipo): se factura cuando se use.
+    - Un pago con forma «Otro»: no tiene clave válida en PUE.
+    - Un pago que ya esté en otra factura vigente, individual o global.
+- **Validaciones del receptor:** formato del RFC; régimen de persona física o moral según el RFC; uso del CFDI compatible con el régimen (D01 solo personas físicas, G03 empresas y algunos regímenes, S01 siempre); el RFC genérico no se acepta.
+- **IVA:** los precios se capturan con IVA incluido; la base y el impuesto se separan sin perder centavos. Cada servicio puede ser «IVA 16 %» o «Exento». **El tratamiento correcto lo define el contador** (la exención del art. 15 fr. XIV de la LIVA depende de quién presta el servicio y de la forma jurídica de la clínica).
+- **Factura global:** Dirección la emite al terminar el mes, a «PUBLICO EN GENERAL» (XAXX010101000, régimen 616, uso S01, C.P. de la clínica, periodicidad mensual). Lleva un concepto por recibo (01010101, ACT, «Venta») y la forma de pago del mayor importe. Una por mes. Después, esos pagos ya no se facturan a nombre de alguien.
+- **Corregir datos:** «Corregir» timbra una nueva con los mismos conceptos y la relación 04 (sustitución), y cancela la anterior con el motivo 01. Si esa cancelación falla, la nueva queda vigente y la anterior muestra «Reintentar cancelación».
+- **Cancelar:** motivo 02 (errores sin relación) o 03 (no se llevó a cabo). Si el SAT exige la aceptación del receptor, queda «Cancelación pendiente» y se consulta después. Al cancelarse, sus pagos quedan libres; un pago facturado no se anula sin cancelar antes su factura (la base lo impide).
+- **Inmutabilidad:** una factura timbrada y sus conceptos no se editan ni se borran; los datos fiscales usados no se editan, se archivan.
+- **PAC:**
+  - `PAC_DRIVER=simulado` (por omisión): genera un XML con sello y timbre falsos, marcado «PRUEBA SIN VALIDEZ FISCAL».
+  - `PAC_DRIVER=facturama`: API Web de Facturama (un emisor), con `FACTURAMA_USER`, `FACTURAMA_PASSWORD` y `PAC_SANDBOX=true|false`. El CSD de la clínica se carga en el portal del PAC, nunca en este sistema.
+  - **Pendiente:** probar el driver de Facturama contra su sandbox antes de usarlo en producción, en especial el IVA exento y la cancelación.
+  - El timbrado ocurre dentro de la transacción: si fallara la base justo después de timbrar, el CFDI existiría en el PAC sin registro aquí y habría que revisarlo en su portal.
+- **Representación impresa:** PDF con el QR de verificación del SAT, folio fiscal, fecha de certificación e importe con letra.
+- **Por confirmar con el contador:** claves de producto SAT de cada servicio; IVA por servicio; plazo de la factura global; si una factura nominativa puede pedirse después de incluir el pago en la global (hoy el sistema no lo permite).

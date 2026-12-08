@@ -27,6 +27,11 @@ const schema = z.object({
   BREVO_API_KEY: z.string().optional(),
   EMAIL_FROM: z.email().optional(),
   EMAIL_FROM_NAME: z.string().default('Recordatorios'),
+  // Facturación (CFDI 4.0). «simulado» genera un XML de prueba sin validez fiscal.
+  PAC_DRIVER: z.enum(['simulado', 'facturama']).default('simulado'),
+  PAC_SANDBOX: z.enum(['true', 'false']).default('true'),
+  FACTURAMA_USER: z.string().optional(),
+  FACTURAMA_PASSWORD: z.string().optional(),
 });
 
 export type AppConfig = z.infer<typeof schema>;

@@ -84,6 +84,7 @@ export const PERMISSIONS = {
   // Cobros y facturación
   'payments:manage': [D, R],
   'invoices:issue': [D, R],
+  'invoices:global': [D],
   'finance:reports': [D],
 } as const satisfies Record<string, readonly Role[]>;
 

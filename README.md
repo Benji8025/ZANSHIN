@@ -106,3 +106,11 @@ Las pruebas crean y borran bases de datos temporales.
 | POST | `/reminders/run` (una vuelta del envío automático en ese momento) | Dirección |
 | GET/POST | `/public/reminders/:token` (ver la cita y confirmar o cancelar desde el enlace del recordatorio) | público, con el enlace |
 | GET/POST | `/webhooks/whatsapp` (verificación de Meta, estados de entrega y botones; exige firma `X-Hub-Signature-256`) | Meta |
+| GET/PUT | `/invoicing/settings` (datos fiscales del emisor, series, clave SAT e IVA por omisión) | GET Recepción y Dirección; PUT Dirección |
+| GET | `/patients/:id/invoicing` (datos fiscales, facturas y pagos facturables del paciente) | Recepción y Dirección |
+| POST | `/patients/:id/tax-profiles`, `/tax-profiles/:id/archive` | Recepción y Dirección |
+| POST | `/payments/:id/invoice` (timbra la factura de un pago ya aplicado a cargos; PUE) | Recepción y Dirección |
+| GET | `/invoices?from&to` | Recepción y Dirección |
+| GET/POST | `/invoices/global?year&month` (vista previa y timbrado de la factura global del mes) | Dirección |
+| POST | `/invoices/:id/cancel` (motivo 02 o 03), `/invoices/:id/replace` (sustitución, motivo 01), `/invoices/:id/refresh`, `/invoices/:id/email` | Recepción y Dirección (la global, solo Dirección) |
+| GET | `/invoices/:id/pdf`, `/invoices/:id/xml` | Recepción y Dirección |

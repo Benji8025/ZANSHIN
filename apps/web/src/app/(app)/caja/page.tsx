@@ -7,6 +7,8 @@ import { api, errorText } from '@/lib/api';
 import { fmtDateTime, fmtDay } from '@/lib/labels';
 import { Alert, Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, Spinner, Table, Textarea, cx } from '@/components/ui';
 import { PAYMENT_METHOD, money, openReceipt, type Unbilled } from '@/components/billing';
+import { InvoicesPanel } from '@/components/invoicing';
+import { useCan } from '@/lib/session';
 
 interface CashSession {
   id: string; opened_at: string; closed_at: string | null; abrio: string; cerro?: string | null; opening_amount: number; expected_amount: number;
@@ -21,8 +23,28 @@ type History = (Omit<CashSession, 'byMethod' | 'payments'> & { difference: numbe
 const Diff = ({ v }: { v: number }) => v === 0 ? <Badge tone="green">Cuadra</Badge>
   : <Badge tone={v < 0 ? 'red' : 'amber'}>{v < 0 ? 'Faltan' : 'Sobran'} {money(Math.abs(v))}</Badge>;
 
-/** Caja: apertura, cobros del turno, corte y pendientes de cobro (Recepción y Dirección). */
+/** Caja: apertura, cobros del turno, corte y pendientes de cobro; y las facturas (Recepción y Dirección). */
 export default function CashPage() {
+  const can = useCan();
+  const [view, setView] = useState<'caja' | 'facturas'>('caja');
+  const tabs: { id: 'caja' | 'facturas'; label: string }[] = [{ id: 'caja', label: 'Caja y cobros' }, ...(can('invoices:issue') ? [{ id: 'facturas' as const, label: 'Facturas' }] : [])];
+  return (
+    <>
+      <PageHeader title="Caja" subtitle="Cobros del día, corte de caja, cuentas pendientes y facturas." />
+      <div className="mb-4 flex gap-1 border-b border-slate-200">
+        {tabs.map((t) => (
+          <button key={t.id} onClick={() => setView(t.id)}
+            className={cx('-mb-px border-b-2 px-3 py-2 text-sm font-medium', view === t.id ? 'border-teal-700 text-teal-800' : 'border-transparent text-slate-500 hover:text-slate-800')}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {view === 'caja' ? <CashView /> : <InvoicesPanel />}
+    </>
+  );
+}
+
+function CashView() {
   const qc = useQueryClient();
   const cur = useQuery<{ open: CashSession | null }>({ queryKey: ['cash-current'], queryFn: () => api('/cash/current'), refetchInterval: 60_000 });
   const pending = useQuery<Pending>({ queryKey: ['billing-pending'], queryFn: () => api('/billing/pending') });
@@ -41,7 +63,6 @@ export default function CashPage() {
   const s = cur.data?.open;
   return (
     <>
-      <PageHeader title="Caja" subtitle="Cobros del día, corte de caja y cuentas pendientes." />
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">

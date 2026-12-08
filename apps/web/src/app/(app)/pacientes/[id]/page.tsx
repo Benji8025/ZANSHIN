@@ -18,6 +18,7 @@ import { StudiesSection } from '@/components/studies';
 import { EvaluationSection } from '@/components/evaluation';
 import { DocumentsSection } from '@/components/documents';
 import { AccountSection } from '@/components/billing';
+import { InvoicingSection } from '@/components/invoicing';
 import { cx } from '@/components/ui';
 
 interface Guardian { id: string; full_name: string; relationship: string; phone: string | null; email: string | null;
@@ -105,7 +106,7 @@ export default function PatientPage() {
       {section === 'medicacion' && <MedicationSection patientId={p.id} />}
       {section === 'estudios' && <StudiesSection patientId={p.id} />}
       {section === 'evaluacion' && <EvaluationSection patientId={p.id} />}
-      {section === 'cuenta' && <AccountSection patientId={p.id} />}
+      {section === 'cuenta' && <><AccountSection patientId={p.id} /><div className="mt-8"><InvoicingSection patientId={p.id} /></div></>}
       {section === 'documentos' && <DocumentsSection patientId={p.id} team={p.equipo_tratante} readOnly={readOnly} />}
 
       {section === 'datos' && <div className="grid gap-4 lg:grid-cols-3">

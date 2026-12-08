@@ -13,6 +13,8 @@ export interface OutboundMessage {
   params: string[];
   /** Sufijo del botón de enlace de la plantilla (el código de confirmación). */
   linkSuffix: string;
+  /** Solo correo: archivos adjuntos (p. ej. PDF y XML de una factura). */
+  attachments?: { name: string; content: Buffer }[];
 }
 
 export class SendError extends Error {
@@ -97,6 +99,7 @@ export class MessagingService {
     const c = this.config;
     const data = await this.post(BREVO_API, { 'api-key': c.BREVO_API_KEY! }, {
       sender: { email: c.EMAIL_FROM, name: c.EMAIL_FROM_NAME }, to: [{ email: m.to }], subject: m.subject, textContent: m.text,
+      ...(m.attachments?.length ? { attachment: m.attachments.map((a) => ({ name: a.name, content: a.content.toString('base64') })) } : {}),
     });
     return { providerId: String(data?.messageId ?? `brevo-${randomUUID()}`) };
   }
