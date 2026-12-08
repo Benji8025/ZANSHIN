@@ -6,7 +6,8 @@ Arquitectura y decisiones: [`docs/arquitectura.md`](docs/arquitectura.md).
 ## Estructura
 
 ```
-apps/api/              API NestJS + Fastify (autenticación, usuarios, bitácora…)
+apps/api/              API NestJS + Fastify (autenticación, usuarios, pacientes, agenda, bitácora…)
+apps/web/              Pantallas: Next.js + Tailwind (agenda, pacientes, recordatorios, usuarios, configuración, bitácora)
 packages/permissions/  Matriz de permisos por rol (la usan la API y el frontend)
 db/migrations/         Migraciones SQL (esquema, RLS, auditoría)
 db/scripts/            migrate.mjs, seed.mjs
@@ -23,14 +24,18 @@ docker compose up -d db
 cp .env.example .env        # y llena MASTER_KEY_V1 (ver comentario)
 pnpm db:migrate
 pnpm db:seed --clinic "Mi Clínica" --email director@miclinica.mx --name "Nombre Director"
-pnpm build && pnpm --filter @clinica/api start
+pnpm build && pnpm --filter @clinica/api start          # API en :4000
+API_URL=http://localhost:4000 pnpm --filter @clinica/web dev   # pantallas en :3000
 ```
 
-Primer ingreso:
-1. `POST /auth/login`
-2. `POST /auth/mfa/setup`: escanear el `otpauthUrl` con Google Authenticator, Authy o similar.
-3. `POST /auth/mfa/activate`
-4. `POST /auth/password`: cambiar la contraseña temporal.
+Abre http://localhost:3000 y entra con el correo de Dirección y la contraseña temporal que imprimió el seed.
+El sistema pide configurar la verificación en dos pasos (Google Authenticator, Microsoft Authenticator o Authy) y cambiar la contraseña.
+Después, Dirección da de alta consultorios, servicios, usuarios y horarios en **Configuración** y **Usuarios**.
+
+- La web reenvía `/api/*` a `API_URL`, así que navegador y API comparten origen y la cookie de sesión es `SameSite=Strict`.
+- En la API, `WEB_ORIGIN` debe ser la URL de la web (por defecto `http://localhost:3000`).
+- Las horas se muestran en la zona del navegador. La API calcula las fechas («hoy», «mañana», inicio y fin de asignaciones) con la zona horaria de la clínica (`clinics.timezone`, por defecto `America/Mexico_City`).
+- En producción: `pnpm --filter @clinica/web build && pnpm --filter @clinica/web start`.
 
 ## Pruebas
 

@@ -126,14 +126,14 @@ export class AuthService {
   async me(actor: Actor, meta: RequestMeta) {
     return this.db.asActor(actor, meta, async (db) => {
       const { rows: [u] } = await db.query(
-        `SELECT u.id, u.email, u.full_name, c.name AS clinic_name, cr.mfa_enabled,
+        `SELECT u.id, u.email, u.full_name, c.name AS clinic_name, c.timezone, cr.mfa_enabled,
                 p.discipline, p.display_name, p.calendar_color
            FROM users u JOIN clinics c ON c.id = u.clinic_id
            JOIN auth.credentials cr ON cr.user_id = u.id
            LEFT JOIN professional_profiles p ON p.user_id = u.id
           WHERE u.id = $1`, [actor.userId]);
       return {
-        id: u.id, email: u.email, nombre: u.full_name, clinica: u.clinic_name,
+        id: u.id, email: u.email, nombre: u.full_name, clinica: u.clinic_name, zonaHoraria: u.timezone,
         roles: actor.roles, permisos: permissionsFor(actor.roles),
         perfilProfesional: u.discipline ? { disciplina: u.discipline, nombreVisible: u.display_name, color: u.calendar_color } : null,
         mfa: { activada: u.mfa_enabled, verificadaEnEstaSesion: actor.mfaVerified },
