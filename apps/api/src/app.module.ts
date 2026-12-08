@@ -31,6 +31,12 @@ import { PrescriptionsService } from './psychiatry/prescriptions.service';
 import { MedicationsService } from './psychiatry/medications.service';
 import { StudiesService } from './psychiatry/studies.service';
 import { PsychiatryController } from './psychiatry/psychiatry.controller';
+import { PsychometricsService } from './evaluation/psychometrics.service';
+import { ReportsService } from './evaluation/reports.service';
+import { EvaluationController } from './evaluation/evaluation.controller';
+import { LettersService } from './documents/letters.service';
+import { ConsentsService } from './documents/consents.service';
+import { DocumentsController } from './documents/documents.controller';
 
 @Controller('health')
 class HealthController {
@@ -45,13 +51,15 @@ export class AppModule {
       imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }])],
       controllers: [HealthController, AuthController, UsersController, AuditController, PatientsController,
         CatalogController, SchedulesController, AppointmentsController, RemindersController,
-        NotificationsController, ClinicalController, PsychiatryController],
+        NotificationsController, ClinicalController, PsychiatryController,
+        EvaluationController, DocumentsController],
       providers: [
         { provide: APP_CONFIG, useValue: config },
         DbService, CryptoService, AuditService, AuthService, UsersService,
         PatientsService, AppointmentsService, RemindersService,
         NotificationsService, ClinicalService, NotesService, SharesService,
         PrescriptionsService, MedicationsService, StudiesService,
+        PsychometricsService, ReportsService, LettersService, ConsentsService,
         // Orden de guards: límite de peticiones → sesión/MFA → permisos por rol.
         { provide: APP_GUARD, useClass: ThrottlerGuard },
         { provide: APP_GUARD, useClass: SessionGuard },
