@@ -51,11 +51,13 @@ export class NotificationsService {
     });
   }
 
-  markRead(actor: Actor, meta: RequestMeta, id?: string) {
+  /** Marca como leído un aviso, todos, o los que llevan a una página (al abrirla ya se atendieron). */
+  markRead(actor: Actor, meta: RequestMeta, id?: string, link?: string) {
     return this.db.asActor(actor, meta, async (db) => {
       const { rowCount } = await db.query(
         `UPDATE notifications SET read_at = now()
-          WHERE user_id = app_user_id() AND read_at IS NULL AND ($1::uuid IS NULL OR id = $1)`, [id ?? null]);
+          WHERE user_id = app_user_id() AND read_at IS NULL AND ($1::uuid IS NULL OR id = $1)
+            AND ($2::text IS NULL OR link = $2)`, [id ?? null, link ?? null]);
       return { marcados: rowCount };
     });
   }

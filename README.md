@@ -65,3 +65,9 @@ Las pruebas crean y borran bases de datos temporales.
 | GET/POST/PATCH | `/appointments`, `/appointments/:id`, `/appointments/:id/status`, `/appointments/:id/history` | Recepción y Dirección todas; cada profesional las suyas |
 | GET | `/availability?professionalId&date&serviceTypeId` | Recepción y Dirección, o el propio profesional |
 | GET | `/reminders/pending?date` · POST `/appointments/:id/reminders` · PATCH `/reminders/:id` | Recepción y Dirección |
+| GET/PUT | `/patients/:id/clinical` (ficha clínica, riesgo y diagnósticos; `version` evita que dos ediciones se pisen) | equipo tratante y Dirección; tras alta o baja, solo lectura |
+| POST | `/patients/:id/diagnoses` · PATCH `/diagnoses/:id` | equipo tratante y Dirección |
+| GET/POST | `/patients/:id/notes` · GET/PATCH/DELETE `/notes/:id` · POST `/notes/:id/sign`, `/notes/:id/addenda` | el autor escribe; leen el autor, Dirección (firmadas) y quien tenga acceso aprobado |
+| GET | `/shares` · POST `/patients/:id/share-requests`, `/patients/:id/shares`, `/shares/:id/{propose,decline,revoke}` | Psicología y Psiquiatría |
+| POST | `/shares/:id/approve`, `/shares/:id/reject` | Dirección |
+| GET | `/notifications`, `/notifications/unread-count` · POST `/notifications/:id/read`, `/notifications/read-all?link=` | cada usuario, los suyos |

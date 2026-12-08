@@ -43,6 +43,9 @@ export const AUDIT_ACTION: Record<string, string> = {
   MFA_RESET: 'Restableció verificación en dos pasos', PASSWORD_CHANGED: 'Cambió su contraseña', PASSWORD_RESET: 'Restableció contraseña',
   USER_CREATED: 'Creó usuario', ROLES_CHANGED: 'Cambió roles', SESSIONS_REVOKED: 'Cerró sesiones', SESSION_REVOKED: 'Cerró una sesión',
   VIEW: 'Consulta', DB_INSERT: 'Alta de registro', DB_UPDATE: 'Modificación', DB_DELETE: 'Eliminación',
+  NOTE_SIGNED: 'Firmó nota', SHARE_REQUESTED: 'Solicitó notas', SHARE_PROPOSED: 'Propuso compartir notas',
+  SHARE_APPROVED: 'Aprobó compartir notas', SHARE_REJECTED: 'Rechazó compartir notas', SHARE_DECLINED: 'Declinó solicitud de notas',
+  SHARE_REVOKED: 'Revocó acceso a notas',
 };
 
 export type Tone = 'slate' | 'green' | 'blue' | 'amber' | 'red' | 'violet';
@@ -78,3 +81,53 @@ export function toLocalInput(d: Date): string {
 }
 /** Mayúscula solo en la primera letra («Martes, 8 de diciembre»), a diferencia de CSS capitalize. */
 export const capFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// ---------------------------------------------------------------- Fase 2: capa clínica
+export const RISK: Record<string, { label: string; tone: Tone }> = {
+  SIN_RIESGO: { label: 'Sin riesgo identificado', tone: 'slate' },
+  BAJO: { label: 'Riesgo bajo', tone: 'blue' },
+  MODERADO: { label: 'Riesgo moderado', tone: 'amber' },
+  ALTO: { label: 'Riesgo alto', tone: 'red' },
+};
+export const DIAGNOSIS_STATUS: Record<string, { label: string; tone: Tone }> = {
+  EN_ESTUDIO: { label: 'En estudio', tone: 'amber' },
+  ACTIVO: { label: 'Activo', tone: 'green' },
+  EN_REMISION: { label: 'En remisión', tone: 'blue' },
+  RESUELTO: { label: 'Resuelto', tone: 'slate' },
+  DESCARTADO: { label: 'Descartado', tone: 'slate' },
+};
+/** Campos de la ficha clínica (capa compartida con el equipo tratante). */
+export const SUMMARY_FIELDS: { key: string; label: string; hint?: string }[] = [
+  { key: 'motivoConsulta', label: 'Motivo de consulta' },
+  { key: 'padecimientoActual', label: 'Padecimiento actual' },
+  { key: 'antecedentesPsiquiatricos', label: 'Antecedentes psiquiátricos y psicológicos', hint: 'Tratamientos previos, hospitalizaciones, intentos.' },
+  { key: 'antecedentesPersonales', label: 'Antecedentes personales', hint: 'Desarrollo, escolaridad, trabajo, relaciones.' },
+  { key: 'antecedentesFamiliares', label: 'Antecedentes familiares' },
+  { key: 'antecedentesMedicos', label: 'Antecedentes médicos' },
+  { key: 'alergias', label: 'Alergias' },
+  { key: 'medicacionActual', label: 'Medicación actual' },
+  { key: 'consumoSustancias', label: 'Consumo de sustancias' },
+  { key: 'planTratamiento', label: 'Plan de tratamiento', hint: 'Objetivos y enfoque acordados por el equipo.' },
+];
+export const NOTE_KIND: Record<string, string> = {
+  PRIMERA_VEZ: 'Primera vez', SEGUIMIENTO: 'Seguimiento', INTERCONSULTA: 'Interconsulta',
+  CRISIS: 'Intervención en crisis', CIERRE: 'Cierre / alta', OTRA: 'Otra',
+};
+/** Plantilla de la nota de sesión. */
+export const NOTE_FIELDS: { key: 'temas' | 'observaciones' | 'intervencion' | 'plan' | 'riesgo'; label: string; hint: string }[] = [
+  { key: 'temas', label: 'Temas y motivo de la sesión', hint: 'Lo que trajo el paciente y lo que se trabajó.' },
+  { key: 'observaciones', label: 'Observaciones / examen mental', hint: 'Apariencia, afecto, pensamiento, juicio.' },
+  { key: 'intervencion', label: 'Intervenciones', hint: 'Técnicas y abordaje utilizados.' },
+  { key: 'plan', label: 'Acuerdos, tareas y plan', hint: 'Lo acordado para la siguiente sesión.' },
+  { key: 'riesgo', label: 'Valoración de riesgo', hint: 'Ideación, conductas de riesgo, factores protectores.' },
+];
+export const SHARE_STATUS: Record<string, { label: string; tone: Tone }> = {
+  SOLICITADA: { label: 'Solicitada', tone: 'amber' },
+  PROPUESTA: { label: 'Por aprobar', tone: 'blue' },
+  APROBADA: { label: 'Aprobada', tone: 'green' },
+  RECHAZADA: { label: 'Rechazada', tone: 'red' },
+  DECLINADA: { label: 'Declinada', tone: 'slate' },
+  REVOCADA: { label: 'Revocada', tone: 'slate' },
+};
+/** Fecha "YYYY-MM-DD" (sin hora) para mostrar, sin que la zona horaria la corra de día. */
+export const fmtDay = (d: string) => fmtDate(`${d.slice(0, 10)}T12:00:00`);

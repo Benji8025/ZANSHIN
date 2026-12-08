@@ -192,7 +192,13 @@ describe('compartir notas (D4)', () => {
   });
 
   it('los avisos se marcan como leídos', async () => {
-    expect((await perez.req('GET', '/notifications/unread-count')).body.sinLeer).toBeGreaterThan(0);
+    const before = (await perez.req('GET', '/notifications/unread-count')).body.sinLeer;
+    expect(before).toBeGreaterThan(0);
+    // Solo los que llevan a otra página: no cambia nada
+    expect((await perez.req('POST', '/notifications/read-all?link=/agenda')).body.marcados).toBe(0);
+    expect((await perez.req('GET', '/notifications/unread-count')).body.sinLeer).toBe(before);
+    await perez.req('POST', '/notifications/read-all?link=/compartir');
+    expect((await perez.req('GET', '/notifications/unread-count')).body.sinLeer).toBeLessThan(before);
     await perez.req('POST', '/notifications/read-all');
     expect((await perez.req('GET', '/notifications/unread-count')).body.sinLeer).toBe(0);
   });

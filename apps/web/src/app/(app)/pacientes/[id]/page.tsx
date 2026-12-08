@@ -1,6 +1,6 @@
 'use client';
 import { useState, type ReactNode } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CalendarPlus, Lock, Pencil, Plus, Trash2 } from 'lucide-react';
@@ -11,6 +11,9 @@ import { APPOINTMENT_STATUS, ASSIGNMENT_STATUS, DISCIPLINE, MODALITY, PATIENT_ST
 import { Alert, Badge, Button, Card, Empty, Field, Input, Modal, Select, Spinner } from '@/components/ui';
 import { GuardianFields, PatientFields, emptyGuardian, guardianBody, patientBody, type PatientDraft } from '@/components/patient-form';
 import { NewAppointmentModal, type Appointment } from '@/components/appointment-modals';
+import { ClinicalSummary } from '@/components/clinical-summary';
+import { ClinicalNotes } from '@/components/clinical-notes';
+import { cx } from '@/components/ui';
 
 interface Guardian { id: string; full_name: string; relationship: string; phone: string | null; email: string | null;
   is_legal_representative: boolean; signs_consents: boolean; receives_reminders: boolean }
@@ -33,6 +36,13 @@ export default function PatientPage() {
   const qc = useQueryClient();
   const frontDesk = isFrontDesk(me);
   const patient = useQuery<Patient>({ queryKey: ['patient', id], queryFn: () => api(`/patients/${id}`) });
+  const router = useRouter();
+  const params = useSearchParams();
+  const clinical = can('clinical_shared:read');
+  const sections = [{ id: 'datos', label: 'Datos y agenda' },
+    ...(clinical ? [{ id: 'ficha', label: 'Ficha clínica' }, { id: 'notas', label: 'Notas de sesión' }] : [])];
+  const section = sections.some((x) => x.id === params.get('seccion')) ? params.get('seccion')! : 'datos';
+  const goTo = (s: string) => router.replace(`/pacientes/${id}${s === 'datos' ? '' : `?seccion=${s}`}`, { scroll: false });
   const [modal, setModal] = useState<null | 'status' | 'edit' | 'guardian' | 'assign' | 'appointment' | { assignment: Assignment }>(null);
   const refresh = () => { qc.invalidateQueries({ queryKey: ['patient', id] }); qc.invalidateQueries({ queryKey: ['patient-history', id] });
     qc.invalidateQueries({ queryKey: ['patient-appointments', id] }); qc.invalidateQueries({ queryKey: ['patients'] }); };
@@ -70,7 +80,20 @@ export default function PatientPage() {
           Este paciente fue dado de alta o de baja contigo: puedes consultar su expediente, pero no modificarlo.</Alert></div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      {sections.length > 1 && (
+        <div className="mb-4 flex gap-1 border-b border-slate-200" role="tablist">
+          {sections.map((x) => (
+            <button key={x.id} role="tab" aria-selected={section === x.id} onClick={() => goTo(x.id)}
+              className={cx('-mb-px border-b-2 px-3 py-2 text-sm font-medium', section === x.id ? 'border-teal-700 text-teal-800' : 'border-transparent text-slate-500 hover:text-slate-800')}>
+              {x.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {section === 'ficha' && <ClinicalSummary patientId={p.id} />}
+      {section === 'notas' && <ClinicalNotes patientId={p.id} team={p.equipo_tratante} />}
+
+      {section === 'datos' && <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           <Card title="Datos administrativos">
             <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
@@ -131,7 +154,7 @@ export default function PatientPage() {
             )}
           </Card>
         </div>
-      </div>
+      </div>}
 
       {modal === 'status' && <StatusModal patient={p} onClose={() => setModal(null)} onDone={refresh} />}
       {modal === 'edit' && <EditModal patient={p} onClose={() => setModal(null)} onDone={refresh} />}

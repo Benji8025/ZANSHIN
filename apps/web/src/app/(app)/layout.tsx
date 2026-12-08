@@ -3,16 +3,18 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { BellRing, CalendarDays, LogOut, Menu, ScrollText, Settings, Users, UserRound } from 'lucide-react';
+import { BellRing, CalendarDays, LogOut, Menu, ScrollText, Settings, Share2, Users, UserRound } from 'lucide-react';
 import type { Permission } from '@clinica/permissions';
 import { api } from '@/lib/api';
 import { SessionProvider, useMeQuery } from '@/lib/session';
 import { ROLE } from '@/lib/labels';
 import { Spinner, cx } from '@/components/ui';
+import { NotificationsBell } from '@/components/notifications-bell';
 
 const NAV: { href: string; label: string; icon: typeof CalendarDays; perms: Permission[] }[] = [
   { href: '/agenda', label: 'Agenda', icon: CalendarDays, perms: ['agenda:read_all', 'agenda:manage_own'] },
   { href: '/pacientes', label: 'Pacientes', icon: UserRound, perms: ['patients:read_all', 'patients:read_assigned'] },
+  { href: '/compartir', label: 'Compartir notas', icon: Share2, perms: ['share:request', 'share:approve'] },
   { href: '/recordatorios', label: 'Recordatorios', icon: BellRing, perms: ['reminders:manage'] },
   { href: '/usuarios', label: 'Usuarios', icon: Users, perms: ['users:manage'] },
   { href: '/configuracion', label: 'Configuración', icon: Settings, perms: ['catalogs:manage', 'agenda:manage_all', 'agenda:manage_own'] },
@@ -55,9 +57,12 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       <div className="min-h-screen lg:flex">
         <aside className={cx('fixed inset-y-0 left-0 z-40 w-60 flex-col border-r border-slate-200 bg-white lg:static lg:flex',
           menuOpen ? 'flex' : 'hidden')}>
-          <div className="border-b border-slate-100 px-5 py-4">
-            <p className="text-base font-semibold text-teal-800">Zanshin</p>
-            <p className="truncate text-xs text-slate-500">{data.clinica}</p>
+          <div className="flex items-start justify-between gap-2 border-b border-slate-100 px-5 py-4">
+            <div className="min-w-0">
+              <p className="text-base font-semibold text-teal-800">Zanshin</p>
+              <p className="truncate text-xs text-slate-500">{data.clinica}</p>
+            </div>
+            <NotificationsBell />
           </div>
           <nav className="flex-1 space-y-0.5 p-3">
             {items.map(({ href, label, icon: Icon }) => (
@@ -81,6 +86,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-2 border-b border-slate-200 bg-white px-4 py-2 lg:hidden">
             <button onClick={() => setMenuOpen(true)} className="rounded p-1.5 hover:bg-slate-100" aria-label="Abrir menú"><Menu className="size-5" /></button>
             <span className="font-semibold text-teal-800">Zanshin</span>
+            <div className="ml-auto"><NotificationsBell align="right" /></div>
           </div>
           <main className="mx-auto max-w-7xl p-4 sm:p-6">{children}</main>
         </div>

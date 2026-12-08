@@ -124,7 +124,7 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
 |---|---|---|
 | 0 | Monorepo, esquema base, RLS, autenticación + MFA, sesiones, usuarios y roles, bitácora encadenada, pruebas | ✅ Hecha |
 | 1 | Pacientes, tutores (menores), status global y por asignación, equipo tratante, agenda (horarios, bloqueos, citas sin empalmes), vistas por rol, recordatorios manuales | ✅ API y pantallas |
-| 2 | Capa clínica compartida, notas con plantilla (firma y adendas), cifrado de notas, flujo de compartición (D4) | |
+| 2 | Capa clínica compartida, notas con plantilla (firma y adendas), cifrado de notas, flujo de compartición (D4) | ✅ API y pantallas |
 | 3 | Psiquiatría: recetas con folio y PDF, medicamentos activos, estudios médicos | |
 | 4 | Pruebas psicométricas, evaluación psicológica, cartas de status y alta (D3), consentimientos con firma | |
 | 5 | Cobros y caja, CFDI, videollamada Jitsi, recordatorios automáticos por WhatsApp y correo, tableros | |
@@ -144,3 +144,22 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
 - El **alta global** (status del paciente = ALTA) cierra todas las asignaciones abiertas con alta. Un clínico solo puede darla si es el único que atiende al paciente; si no, la da Recepción.
 - **Recordatorios** (D6): a un adulto se le escribe a él; a un menor, solo a sus tutores marcados como "recibe recordatorios". El mensaje lleva únicamente datos administrativos.
 - **Datos administrativos vs. clínicos:** los clínicos solo pueden cambiar el **status** de sus pacientes. Un trigger en la base impide que modifiquen datos administrativos aunque la API tuviera un error.
+
+## 6. Reglas de la capa clínica (Fase 2)
+- **Dos niveles de información clínica:**
+  - **Ficha clínica** (capa compartida, D5): motivo de consulta, padecimiento, antecedentes, alergias, medicación, plan, **nivel de riesgo** y **diagnósticos CIE**. La leen y editan el equipo tratante actual y Dirección. El equipo anterior la consulta en solo lectura (D11). Recepción no la ve nunca.
+  - **Notas de sesión** (detalladas): con plantilla (temas, examen mental, intervenciones, plan, riesgo). Las ven solo su autor y Dirección. Dirección no ve borradores.
+- **Firma (D1):** una nota nace como borrador, que el autor puede editar o descartar.
+  - Al firmarla queda **inmutable**: la base de datos rechaza cualquier cambio o borrado, incluso hecho directamente en la base.
+  - Se guarda una **huella SHA-256** del contenido firmado. Si la nota se altera, la pantalla avisa «no coincide con su firma».
+  - Las correcciones se hacen con **adendas**: también firmadas, con fecha, hora y autor, y de solo inserción.
+- **Compartir (D4):**
+  - Un profesional del equipo **solicita** las notas de un colega, y el autor **propone** con qué alcance (todas o algunas notas) y por cuánto tiempo (máximo 180 días). El autor también puede proponer sin solicitud previa.
+  - **Dirección aprueba o rechaza** la propuesta tal como está, sin modificarla.
+  - Se **avisa** a quien recibe el acceso y al autor. El acceso **expira solo** y el autor o Dirección pueden revocarlo antes.
+  - Solo se comparte con miembros del equipo tratante actual. Nunca se comparten borradores, y quien recibe acceso solo puede leer.
+  - La base de datos impone las transiciones: nadie se aprueba a sí mismo ni cambia lo propuesto.
+- **Bitácora:** cada lectura de ficha o nota queda registrada con su base de acceso: `AUTOR`, `DIRECCION`, `EQUIPO_TRATANTE`, `EQUIPO_TRATANTE_ANTERIOR` o `CONCESION:<id>`.
+- **Tras el alta o la baja (D11):** el profesional conserva la lectura de sus notas y de la ficha, pero no escribe notas, adendas ni cambios en la ficha.
+- **Cifrado:** la ficha, las notas y las adendas se guardan cifradas con AES-256-GCM, cada una ligada a su registro. Una copia de la base sin la llave maestra no revela su contenido. Los diagnósticos (código y descripción) quedan sin cifrar para poder hacer estadísticas en el futuro.
+- **Avisos internos:** no llevan contenido clínico, solo quién, qué trámite y el enlace. Al abrir «Compartir notas» se marcan como leídos los que llevaban ahí.

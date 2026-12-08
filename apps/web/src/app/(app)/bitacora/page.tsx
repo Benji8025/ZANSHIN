@@ -17,10 +17,15 @@ const ENTITY: Record<string, string> = {
   care_assignments: 'Equipo tratante', patient_guardians: 'Tutor', appointments: 'Cita', reminders: 'Recordatorio',
   work_schedules: 'Horario', schedule_blocks: 'Bloqueo', rooms: 'Consultorio', service_types: 'Servicio', message_templates: 'Plantilla',
   audit_log: 'Bitácora', session: 'Sesión',
+  clinical_summary: 'Ficha clínica', clinical_summaries: 'Ficha clínica', diagnoses: 'Diagnóstico', clinical_note: 'Nota de sesión',
+  clinical_notes: 'Nota de sesión', note_addenda: 'Adenda', note_share: 'Compartición de notas', note_shares: 'Compartición de notas',
 };
 const BASIS: Record<string, string> = {
   DIRECCION: 'Dirección', RECEPCION: 'Recepción', EQUIPO_TRATANTE: 'Equipo tratante', EQUIPO_TRATANTE_ANTERIOR: 'Equipo tratante anterior',
+  AUTOR: 'Autor de la nota',
 };
+/** «CONCESION:<id>» → texto legible; el id completo queda en el título para rastrearlo. */
+const basisLabel = (b: string) => (b.startsWith('CONCESION:') ? 'Notas compartidas (aprobado)' : BASIS[b] ?? b);
 
 export default function AuditPage() {
   const staff = useStaff();
@@ -68,7 +73,7 @@ export default function AuditPage() {
                 <td className="px-3 py-1.5">{e.actor_name ?? <span className="text-slate-400">Sistema</span>}</td>
                 <td className="px-3 py-1.5">{AUDIT_ACTION[e.action] ?? e.action}</td>
                 <td className="px-3 py-1.5">{ENTITY[e.entity_type] ?? e.entity_type}{e.patient_id && e.entity_type !== 'patients' && e.entity_type !== 'patient' ? ' (de un paciente)' : ''}</td>
-                <td className="px-3 py-1.5 text-slate-600">{e.access_basis ? BASIS[e.access_basis] ?? e.access_basis : '—'}</td>
+                <td className="px-3 py-1.5 text-slate-600">{e.access_basis ? <span title={e.access_basis}>{basisLabel(e.access_basis)}</span> : '—'}</td>
                 <td className="px-3 py-1.5 text-xs text-slate-500">{Object.keys(e.details).length ? formatDetails(e.details) : ''}</td>
                 <td className="px-3 py-1.5 font-mono text-xs text-slate-500">{e.ip ?? ''}</td>
               </tr>

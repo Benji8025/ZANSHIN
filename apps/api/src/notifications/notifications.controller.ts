@@ -19,8 +19,8 @@ export class NotificationsController {
   }
 
   @Post('read-all')
-  readAll(@CurrentActor() a: Actor, @Meta() m: RequestMeta) {
-    return this.notifications.markRead(a, m);
+  readAll(@CurrentActor() a: Actor, @Meta() m: RequestMeta, @Query('link') link?: string) {
+    return this.notifications.markRead(a, m, undefined, link?.slice(0, 300));
   }
 
   @Post(':id/read')

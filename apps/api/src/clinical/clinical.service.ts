@@ -34,8 +34,8 @@ export class ClinicalService {
       const acc = await clinicalAccess(db, patientId);
       const { rows: [s] } = await db.query(
         `SELECT s.data_enc, s.risk_level, s.risk_updated_at, s.version, s.updated_at,
-                (SELECT full_name FROM users WHERE id = s.updated_by) AS actualizado_por,
-                (SELECT full_name FROM users WHERE id = s.risk_updated_by) AS riesgo_por
+                (SELECT coalesce(pp.display_name, u.full_name) FROM users u LEFT JOIN professional_profiles pp ON pp.user_id = u.id WHERE u.id = s.updated_by) AS actualizado_por,
+                (SELECT coalesce(pp.display_name, u.full_name) FROM users u LEFT JOIN professional_profiles pp ON pp.user_id = u.id WHERE u.id = s.risk_updated_by) AS riesgo_por
            FROM clinical_summaries s WHERE s.patient_id = $1`, [patientId]);
       const diagnoses = await this.diagnosesOf(db, patientId);
       await this.audit.log(db, { action: 'VIEW', entityType: 'clinical_summary', entityId: patientId, patientId,
@@ -82,8 +82,8 @@ export class ClinicalService {
   private async diagnosesOf(db: Db, patientId: string) {
     return (await db.query(
       `SELECT d.id, d.code, d.description, d.status, d.is_primary, d.diagnosed_on, d.resolved_on,
-              u.full_name AS diagnosticado_por, d.diagnosed_by
-         FROM diagnoses d JOIN users u ON u.id = d.diagnosed_by
+              coalesce(pp.display_name, u.full_name) AS diagnosticado_por, d.diagnosed_by
+         FROM diagnoses d JOIN users u ON u.id = d.diagnosed_by LEFT JOIN professional_profiles pp ON pp.user_id = u.id
         WHERE d.patient_id = $1 AND d.archived_at IS NULL
         ORDER BY d.status IN ('RESUELTO','DESCARTADO'), d.is_primary DESC, d.diagnosed_on DESC`, [patientId])).rows;
   }
