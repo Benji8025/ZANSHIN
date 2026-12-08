@@ -1,0 +1,269 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Plus, Trash2 } from 'lucide-react';
+import { api, errorText } from '@/lib/api';
+import { useCan, useMe } from '@/lib/session';
+import { useProfessionals, useRooms, useServiceTypes, professionalName } from '@/lib/queries';
+import { BLOCK_KIND, DISCIPLINE, WEEKDAYS, fmtDateTime, toLocalInput } from '@/lib/labels';
+import { Alert, Badge, Button, Card, Checkbox, Empty, Field, Input, PageHeader, Select, Spinner, Table, Textarea, cx } from '@/components/ui';
+
+type Tab = 'horarios' | 'consultorios' | 'servicios' | 'mensajes';
+
+export default function SettingsPage() {
+  const can = useCan();
+  const tabs: { id: Tab; label: string; show: boolean }[] = [
+    { id: 'horarios', label: 'Horarios y bloqueos', show: can('agenda:manage_all', 'agenda:manage_own') },
+    { id: 'consultorios', label: 'Consultorios', show: can('catalogs:manage') },
+    { id: 'servicios', label: 'Servicios', show: can('catalogs:manage') },
+    { id: 'mensajes', label: 'Mensajes', show: can('templates:manage') },
+  ];
+  const visible = tabs.filter((t) => t.show);
+  const [tab, setTab] = useState<Tab>(visible[0]?.id ?? 'horarios');
+  return (
+    <>
+      <PageHeader title="Configuración" />
+      <div className="mb-4 flex gap-1 border-b border-slate-200">
+        {visible.map((t) => (
+          <button key={t.id} onClick={() => setTab(t.id)}
+            className={cx('-mb-px border-b-2 px-3 py-2 text-sm font-medium', tab === t.id ? 'border-teal-700 text-teal-800' : 'border-transparent text-slate-500 hover:text-slate-800')}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {tab === 'horarios' && <Schedules />}
+      {tab === 'consultorios' && <Rooms />}
+      {tab === 'servicios' && <Services />}
+      {tab === 'mensajes' && <Templates />}
+    </>
+  );
+}
+
+interface Slot { weekday: number; startTime: string; endTime: string; modality: string | null; roomId: string | null }
+
+function Schedules() {
+  const me = useMe();
+  const can = useCan();
+  const manageAll = can('agenda:manage_all');
+  const pros = useProfessionals();
+  const rooms = useRooms();
+  const qc = useQueryClient();
+  const [professionalId, setProfessionalId] = useState(manageAll ? '' : me.id);
+  const [slots, setSlots] = useState<Slot[]>([]);
+  const [msg, setMsg] = useState<{ tone: 'red' | 'green'; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const current = useQuery<{ weekday: number; start_time: string; end_time: string; modality: string | null; room_id: string | null }[]>({
+    queryKey: ['schedules', professionalId], queryFn: () => api('/schedules', { query: { professionalId } }), enabled: !!professionalId,
+  });
+  useEffect(() => {
+    setSlots((current.data ?? []).map((s) => ({ weekday: s.weekday, startTime: s.start_time, endTime: s.end_time, modality: s.modality, roomId: s.room_id })));
+    setMsg(null);
+  }, [current.data]);
+
+  async function save() {
+    setBusy(true); setMsg(null);
+    try {
+      await api(`/schedules/${professionalId}`, { method: 'PUT', body: { slots } });
+      setMsg({ tone: 'green', text: 'Horario guardado. Aplica desde hoy; los horarios anteriores quedan en el historial.' });
+      qc.invalidateQueries({ queryKey: ['schedules'] });
+    } catch (e) { setMsg({ tone: 'red', text: errorText(e) }); } finally { setBusy(false); }
+  }
+  const update = (i: number, patch: Partial<Slot>) => setSlots(slots.map((s, j) => (j === i ? { ...s, ...patch } : s)));
+
+  return (
+    <div className="space-y-4">
+      {manageAll && (
+        <Field label="Profesional" className="max-w-sm">
+          <Select value={professionalId} onChange={(e) => setProfessionalId(e.target.value)}>
+            <option value="">Elige…</option>
+            {pros.data?.map((p) => <option key={p.id} value={p.id}>{professionalName(p)}</option>)}
+          </Select>
+        </Field>
+      )}
+      {professionalId && (
+        <>
+          <Card title="Horario semanal" actions={<Button size="sm" variant="secondary"
+            onClick={() => setSlots([...slots, { weekday: 1, startTime: '09:00', endTime: '14:00', modality: null, roomId: null }])}><Plus className="size-4" />Agregar bloque</Button>}>
+            {msg && <div className="mb-3"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
+            {current.isLoading ? <Spinner /> : !slots.length ? <Empty>Sin horario configurado. Agrega bloques por día.</Empty> : (
+              <Table head={['Día', 'Desde', 'Hasta', 'Modalidad', 'Consultorio', '']}>
+                {[...slots.keys()].sort((a, b) => slots[a].weekday - slots[b].weekday || slots[a].startTime.localeCompare(slots[b].startTime)).map((i) => {
+                  const s = slots[i];
+                  return (
+                    <tr key={i}>
+                      <td className="px-2 py-1.5"><Select value={s.weekday} onChange={(e) => update(i, { weekday: Number(e.target.value) })}>
+                        {WEEKDAYS.map((d, k) => <option key={k} value={k + 1}>{d}</option>)}</Select></td>
+                      <td className="px-2 py-1.5"><Input type="time" step={900} value={s.startTime} onChange={(e) => update(i, { startTime: e.target.value })} /></td>
+                      <td className="px-2 py-1.5"><Input type="time" step={900} value={s.endTime} onChange={(e) => update(i, { endTime: e.target.value })} /></td>
+                      <td className="px-2 py-1.5"><Select value={s.modality ?? ''} onChange={(e) => update(i, { modality: e.target.value || null })}>
+                        <option value="">Ambas</option><option value="PRESENCIAL">Presencial</option><option value="EN_LINEA">En línea</option></Select></td>
+                      <td className="px-2 py-1.5"><Select value={s.roomId ?? ''} onChange={(e) => update(i, { roomId: e.target.value || null })}>
+                        <option value="">—</option>{rooms.data?.filter((r) => r.active).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</Select></td>
+                      <td className="px-2 py-1.5"><Button size="sm" variant="ghost" aria-label="Quitar" onClick={() => setSlots(slots.filter((_, j) => j !== i))}><Trash2 className="size-4" /></Button></td>
+                    </tr>
+                  );
+                })}
+              </Table>
+            )}
+            <div className="mt-3 flex justify-end"><Button loading={busy} onClick={save}>Guardar horario</Button></div>
+          </Card>
+          <Blocks professionalId={professionalId} />
+        </>
+      )}
+    </div>
+  );
+}
+
+function Blocks({ professionalId }: { professionalId: string }) {
+  const qc = useQueryClient();
+  const from = new Date().toISOString();
+  const to = new Date(Date.now() + 180 * 86400_000).toISOString();
+  const blocks = useQuery<{ id: string; start: string; end: string; kind: string; reason: string | null }[]>({
+    queryKey: ['blocks', professionalId], queryFn: () => api('/blocks', { query: { professionalId, from, to } }) });
+  const [start, setStart] = useState(() => toLocalInput(new Date(new Date().setHours(9, 0, 0, 0))));
+  const [end, setEnd] = useState(() => toLocalInput(new Date(new Date().setHours(14, 0, 0, 0))));
+  const [kind, setKind] = useState('VACACIONES');
+  const [reason, setReason] = useState('');
+  const [msg, setMsg] = useState<{ tone: 'red' | 'amber'; text: string } | null>(null);
+
+  async function add() {
+    setMsg(null);
+    try {
+      const r = await api<{ citasEnConflicto: { start: string }[] }>('/blocks', { method: 'POST', body: {
+        professionalId, start: new Date(start).toISOString(), end: new Date(end).toISOString(), kind, reason: reason || undefined } });
+      if (r.citasEnConflicto.length) setMsg({ tone: 'amber', text: `Atención: hay ${r.citasEnConflicto.length} cita(s) dentro del bloqueo (${r.citasEnConflicto.map((c) => fmtDateTime(c.start)).join(', ')}). Reprográmalas o cancélalas desde la agenda.` });
+      setReason('');
+      qc.invalidateQueries({ queryKey: ['blocks', professionalId] });
+    } catch (e) { setMsg({ tone: 'red', text: errorText(e) }); }
+  }
+  async function remove(id: string) {
+    try { await api(`/blocks/${id}`, { method: 'DELETE' }); qc.invalidateQueries({ queryKey: ['blocks', professionalId] }); }
+    catch (e) { setMsg({ tone: 'red', text: errorText(e) }); }
+  }
+
+  return (
+    <Card title="Bloqueos (vacaciones, descansos, capacitaciones)">
+      {msg && <div className="mb-3"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
+      <div className="mb-4 grid gap-3 sm:grid-cols-5 sm:items-end">
+        <Field label="Desde"><Input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} /></Field>
+        <Field label="Hasta"><Input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
+        <Field label="Tipo"><Select value={kind} onChange={(e) => setKind(e.target.value)}>
+          {Object.entries(BLOCK_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
+        <Field label="Motivo (opcional)"><Input value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+        <Button onClick={add}><Plus className="size-4" />Agregar</Button>
+      </div>
+      {!blocks.data?.length ? <p className="text-sm text-slate-500">Sin bloqueos próximos.</p> : (
+        <ul className="divide-y divide-slate-100 text-sm">
+          {blocks.data.map((b) => (
+            <li key={b.id} className="flex items-center justify-between py-2">
+              <span><Badge>{BLOCK_KIND[b.kind]}</Badge> <span className="ml-1">{fmtDateTime(b.start)} → {fmtDateTime(b.end)}</span>
+                {b.reason && <span className="text-slate-500"> · {b.reason}</span>}</span>
+              <Button size="sm" variant="ghost" aria-label="Quitar bloqueo" onClick={() => remove(b.id)}><Trash2 className="size-4" /></Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function Rooms() {
+  const qc = useQueryClient();
+  const rooms = useRooms();
+  const [name, setName] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const refresh = () => qc.invalidateQueries({ queryKey: ['rooms'] });
+  return (
+    <Card title="Consultorios">
+      {error && <div className="mb-3"><Alert>{error}</Alert></div>}
+      <form className="mb-4 flex gap-2" onSubmit={async (e) => { e.preventDefault(); setError(null);
+        try { await api('/rooms', { method: 'POST', body: { name } }); setName(''); refresh(); } catch (err) { setError(errorText(err)); } }}>
+        <Input placeholder="Nombre del consultorio" value={name} onChange={(e) => setName(e.target.value)} className="max-w-xs" required />
+        <Button><Plus className="size-4" />Agregar</Button>
+      </form>
+      <ul className="divide-y divide-slate-100 text-sm">
+        {rooms.data?.map((r) => (
+          <li key={r.id} className="flex items-center justify-between py-2">
+            <span className={r.active ? '' : 'text-slate-400 line-through'}>{r.name}</span>
+            <Checkbox label="Activo" checked={r.active} onChange={async (active) => {
+              try { await api(`/rooms/${r.id}`, { method: 'PATCH', body: { active } }); refresh(); } catch (err) { setError(errorText(err)); } }} />
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function Services() {
+  const qc = useQueryClient();
+  const services = useServiceTypes();
+  const [draft, setDraft] = useState({ name: '', discipline: 'PSICOLOGIA', durationMinutes: 50, isFirstVisit: false, priceMxn: '' });
+  const [error, setError] = useState<string | null>(null);
+  const refresh = () => qc.invalidateQueries({ queryKey: ['service-types'] });
+  return (
+    <Card title="Tipos de servicio">
+      {error && <div className="mb-3"><Alert>{error}</Alert></div>}
+      <form className="mb-4 grid gap-3 sm:grid-cols-6 sm:items-end" onSubmit={async (e) => { e.preventDefault(); setError(null);
+        try {
+          await api('/service-types', { method: 'POST', body: { ...draft, priceMxn: draft.priceMxn ? Number(draft.priceMxn) : null } });
+          setDraft({ ...draft, name: '', priceMxn: '' }); refresh();
+        } catch (err) { setError(errorText(err)); } }}>
+        <Field label="Nombre" className="sm:col-span-2"><Input required placeholder="Ej. Primera vez psicología" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field>
+        <Field label="Área"><Select value={draft.discipline} onChange={(e) => setDraft({ ...draft, discipline: e.target.value })}>
+          <option value="PSICOLOGIA">Psicología</option><option value="PSIQUIATRIA">Psiquiatría</option></Select></Field>
+        <Field label="Minutos"><Input type="number" min={10} max={240} step={5} value={draft.durationMinutes} onChange={(e) => setDraft({ ...draft, durationMinutes: Number(e.target.value) })} /></Field>
+        <Field label="Precio (MXN)"><Input type="number" min={0} step="0.01" value={draft.priceMxn} onChange={(e) => setDraft({ ...draft, priceMxn: e.target.value })} /></Field>
+        <Button><Plus className="size-4" />Agregar</Button>
+        <div className="sm:col-span-6"><Checkbox label="Es de primera vez" checked={draft.isFirstVisit} onChange={(v) => setDraft({ ...draft, isFirstVisit: v })} /></div>
+      </form>
+      <Table head={['Servicio', 'Área', 'Duración', 'Precio', 'Activo']}>
+        {services.data?.map((s) => (
+          <tr key={s.id}>
+            <td className="px-3 py-2">{s.name}{s.is_first_visit && <span className="ml-2"><Badge tone="amber">1ª vez</Badge></span>}</td>
+            <td className="px-3 py-2">{DISCIPLINE[s.discipline]}</td>
+            <td className="px-3 py-2">{s.duration_minutes} min</td>
+            <td className="px-3 py-2">{s.price_mxn ? `$${Number(s.price_mxn).toLocaleString('es-MX')}` : '—'}</td>
+            <td className="px-3 py-2"><Checkbox label="" checked={s.active} onChange={async (active) => {
+              try { await api(`/service-types/${s.id}`, { method: 'PATCH', body: { active } }); refresh(); } catch (err) { setError(errorText(err)); } }} /></td>
+          </tr>
+        ))}
+      </Table>
+    </Card>
+  );
+}
+
+function Templates() {
+  const qc = useQueryClient();
+  const templates = useQuery<{ id: string; code: string; channel: string; body: string; active: boolean }[]>({
+    queryKey: ['message-templates'], queryFn: () => api('/message-templates') });
+  return (
+    <div className="space-y-4">
+      <Alert tone="blue">
+        Variables disponibles: {'{{destinatario}} {{paciente}} {{profesional}} {{fecha}} {{hora}} {{modalidad}} {{clinica}}'}.
+        No incluyas información clínica en los mensajes.
+      </Alert>
+      {templates.isLoading ? <Spinner /> : templates.data?.map((t) => (
+        <TemplateEditor key={t.id} template={t} onSaved={() => qc.invalidateQueries({ queryKey: ['message-templates'] })} />
+      ))}
+    </div>
+  );
+}
+
+function TemplateEditor({ template, onSaved }: { template: { id: string; channel: string; body: string; active: boolean }; onSaved: () => void }) {
+  const [body, setBody] = useState(template.body);
+  const [msg, setMsg] = useState<{ tone: 'red' | 'green'; text: string } | null>(null);
+  return (
+    <Card title={`Recordatorio de cita · ${template.channel === 'WHATSAPP' ? 'WhatsApp' : 'Correo'}`}>
+      {msg && <div className="mb-3"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
+      <Textarea rows={5} value={body} onChange={(e) => setBody(e.target.value)} />
+      <div className="mt-2 flex justify-end">
+        <Button size="sm" disabled={body === template.body} onClick={async () => {
+          try { await api(`/message-templates/${template.id}`, { method: 'PUT', body: { body, active: template.active } }); setMsg({ tone: 'green', text: 'Guardado' }); onSaved(); }
+          catch (e) { setMsg({ tone: 'red', text: errorText(e) }); }
+        }}>Guardar</Button>
+      </div>
+    </Card>
+  );
+}
+

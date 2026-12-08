@@ -1,0 +1,103 @@
+import { Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put } from '@nestjs/common';
+import { z } from 'zod';
+import { DbService } from '../db/db.service';
+import { RequirePermissions } from '../policy/policy.decorators';
+import { CurrentActor, Meta } from '../common/request-meta';
+import type { Actor, RequestMeta } from '../common/actor';
+import { ZodPipe } from '../common/zod.pipe';
+
+const uuid = new ParseUUIDPipe();
+const roomSchema = z.object({ name: z.string().trim().min(1).max(80), active: z.boolean().default(true) });
+const serviceSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  discipline: z.enum(['PSICOLOGIA', 'PSIQUIATRIA']),
+  durationMinutes: z.number().int().min(10).max(240),
+  isFirstVisit: z.boolean().default(false),
+  priceMxn: z.number().nonnegative().max(1_000_000).nullable().optional(),
+  active: z.boolean().default(true),
+});
+const templateSchema = z.object({ body: z.string().trim().min(10).max(1000), active: z.boolean().default(true) });
+
+/** Catálogos de la clínica: lectura para todo el personal, edición solo Dirección. */
+@Controller()
+export class CatalogController {
+  constructor(private readonly db: DbService) {}
+
+  @Get('rooms')
+  rooms(@CurrentActor() a: Actor, @Meta() m: RequestMeta) {
+    return this.db.asActor(a, m, async (db) =>
+      (await db.query('SELECT id, name, active FROM rooms ORDER BY active DESC, name')).rows);
+  }
+
+  @Post('rooms')
+  @RequirePermissions('catalogs:manage')
+  createRoom(@CurrentActor() a: Actor, @Meta() m: RequestMeta, @Body(new ZodPipe(roomSchema)) b: z.infer<typeof roomSchema>) {
+    return this.db.asActor(a, m, async (db) => (await db.query(
+      'INSERT INTO rooms (clinic_id, name, active) VALUES ($1,$2,$3) RETURNING id, name, active',
+      [a.clinicId, b.name, b.active])).rows[0]);
+  }
+
+  @Patch('rooms/:id')
+  @RequirePermissions('catalogs:manage')
+  updateRoom(@CurrentActor() a: Actor, @Meta() m: RequestMeta, @Param('id', uuid) id: string,
+             @Body(new ZodPipe(roomSchema.partial())) b: Partial<z.infer<typeof roomSchema>>) {
+    return this.db.asActor(a, m, async (db) => {
+      const { rows: [r] } = await db.query(
+        'UPDATE rooms SET name = coalesce($2, name), active = coalesce($3, active) WHERE id = $1 RETURNING id, name, active',
+        [id, b.name ?? null, b.active ?? null]);
+      if (!r) throw new NotFoundException('Consultorio no encontrado');
+      return r;
+    });
+  }
+
+  @Get('service-types')
+  services(@CurrentActor() a: Actor, @Meta() m: RequestMeta) {
+    return this.db.asActor(a, m, async (db) => (await db.query(
+      `SELECT id, name, discipline, duration_minutes, is_first_visit, price_mxn, active
+         FROM service_types ORDER BY active DESC, discipline, name`)).rows);
+  }
+
+  @Post('service-types')
+  @RequirePermissions('catalogs:manage')
+  createService(@CurrentActor() a: Actor, @Meta() m: RequestMeta, @Body(new ZodPipe(serviceSchema)) b: z.infer<typeof serviceSchema>) {
+    return this.db.asActor(a, m, async (db) => (await db.query(
+      `INSERT INTO service_types (clinic_id, name, discipline, duration_minutes, is_first_visit, price_mxn, active)
+       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+      [a.clinicId, b.name, b.discipline, b.durationMinutes, b.isFirstVisit, b.priceMxn ?? null, b.active])).rows[0]);
+  }
+
+  @Patch('service-types/:id')
+  @RequirePermissions('catalogs:manage')
+  updateService(@CurrentActor() a: Actor, @Meta() m: RequestMeta, @Param('id', uuid) id: string,
+                @Body(new ZodPipe(serviceSchema.partial())) b: Partial<z.infer<typeof serviceSchema>>) {
+    return this.db.asActor(a, m, async (db) => {
+      const { rows: [r] } = await db.query(
+        `UPDATE service_types SET name = coalesce($2, name), duration_minutes = coalesce($3, duration_minutes),
+            is_first_visit = coalesce($4, is_first_visit),
+            price_mxn = CASE WHEN $5::boolean THEN $6 ELSE price_mxn END, active = coalesce($7, active)
+          WHERE id = $1 RETURNING *`,
+        [id, b.name ?? null, b.durationMinutes ?? null, b.isFirstVisit ?? null, b.priceMxn !== undefined, b.priceMxn ?? null, b.active ?? null]);
+      if (!r) throw new NotFoundException('Servicio no encontrado');
+      return r;
+    });
+  }
+
+  @Get('message-templates')
+  @RequirePermissions('reminders:manage', 'templates:manage')
+  templates(@CurrentActor() a: Actor, @Meta() m: RequestMeta) {
+    return this.db.asActor(a, m, async (db) => (await db.query(
+      'SELECT id, code, channel, body, active, updated_at FROM message_templates ORDER BY code, channel')).rows);
+  }
+
+  @Put('message-templates/:id')
+  @RequirePermissions('templates:manage')
+  updateTemplate(@CurrentActor() a: Actor, @Meta() m: RequestMeta, @Param('id', uuid) id: string,
+                 @Body(new ZodPipe(templateSchema)) b: z.infer<typeof templateSchema>) {
+    return this.db.asActor(a, m, async (db) => {
+      const { rows: [r] } = await db.query(
+        'UPDATE message_templates SET body = $2, active = $3, updated_at = now() WHERE id = $1 RETURNING *', [id, b.body, b.active]);
+      if (!r) throw new NotFoundException('Plantilla no encontrada');
+      return r;
+    });
+  }
+}

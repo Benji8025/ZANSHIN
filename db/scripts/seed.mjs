@@ -18,6 +18,7 @@ export async function seed({ url = process.env.DATABASE_OWNER_URL, clinic, email
       'INSERT INTO users(clinic_id, email, full_name) VALUES ($1,$2,$3) RETURNING id',
       [c.id, email, name]);
     await client.query("INSERT INTO user_roles(user_id, role, clinic_id) VALUES ($1,'DIRECCION',$2)", [u.id, c.id]);
+    await client.query('SELECT default_message_templates($1)', [c.id]);
     const temp = password ?? randomBytes(12).toString('base64url');
     await client.query(
       'INSERT INTO auth.credentials(user_id, password_hash, must_change) VALUES ($1,$2,$3)',

@@ -38,7 +38,7 @@ const tempPassword = () => randomBytes(12).toString('base64url');
 
 const SELECT_USERS = `
   SELECT u.id, u.email, u.full_name, u.phone, u.status, u.created_at, u.archived_at,
-         coalesce(array_agg(r.role ORDER BY r.role) FILTER (WHERE r.role IS NOT NULL), '{}') AS roles,
+         coalesce(array_agg(r.role::text ORDER BY r.role) FILTER (WHERE r.role IS NOT NULL), '{}') AS roles,
          to_jsonb(p) - 'clinic_id' - 'user_id' AS perfil, c.mfa_enabled, c.locked_until
     FROM users u
     LEFT JOIN user_roles r ON r.user_id = u.id
@@ -82,7 +82,7 @@ export class UsersService {
   staff(actor: Actor, meta: RequestMeta) {
     return this.db.asActor(actor, meta, async (db) => (await db.query(
       `SELECT u.id, u.full_name, p.discipline, p.display_name, p.calendar_color,
-              array_agg(r.role ORDER BY r.role) AS roles
+              array_agg(r.role::text ORDER BY r.role) AS roles
          FROM users u JOIN user_roles r ON r.user_id = u.id
          LEFT JOIN professional_profiles p ON p.user_id = u.id
         WHERE u.status = 'ACTIVO' AND u.archived_at IS NULL

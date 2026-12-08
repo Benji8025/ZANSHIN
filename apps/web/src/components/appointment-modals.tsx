@@ -1,0 +1,240 @@
+'use client';
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
+import { api, ApiError, errorText } from '@/lib/api';
+import { useMe, useCan } from '@/lib/session';
+import { useProfessionals, useRooms, useServiceTypes, professionalName } from '@/lib/queries';
+import { APPOINTMENT_STATUS, MODALITY, REMINDER_STATUS, fmtDateLong, capFirst, fmtDateTime, fmtTime, localDate, toLocalInput } from '@/lib/labels';
+import { Alert, Badge, Button, Field, Input, Modal, Select, Textarea } from './ui';
+import { PatientPicker, type PatientOption } from './patient-picker';
+
+export interface Appointment {
+  id: string; start: string; end: string; status: string; modality: string;
+  patient_id: string; paciente: string; paciente_menor: boolean; professional_id: string; profesional: string;
+  disciplina: string; color: string | null; service_type_id: string; servicio: string; room_id: string | null;
+  consultorio: string | null; admin_notes: string | null; cancel_reason: string | null;
+  ultimo_recordatorio: { status: string; enviado: string | null; canal: string } | null;
+}
+
+export function NewAppointmentModal({ open, onClose, onCreated, initialStart, initialProfessionalId, initialPatient }: {
+  open: boolean; onClose: () => void; onCreated: () => void;
+  initialStart?: Date; initialProfessionalId?: string; initialPatient?: PatientOption | null;
+}) {
+  const me = useMe();
+  const can = useCan();
+  const manageAll = can('agenda:manage_all');
+  const pros = useProfessionals();
+  const services = useServiceTypes();
+  const rooms = useRooms();
+
+  const [patient, setPatient] = useState<PatientOption | null>(null);
+  const [professionalId, setProfessionalId] = useState('');
+  const [serviceId, setServiceId] = useState('');
+  const [modality, setModality] = useState<'PRESENCIAL' | 'EN_LINEA'>('PRESENCIAL');
+  const [roomId, setRoomId] = useState('');
+  const [start, setStart] = useState('');
+  const [duration, setDuration] = useState<number | ''>('');
+  const [notes, setNotes] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [outside, setOutside] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setPatient(initialPatient ?? null);
+    setProfessionalId(manageAll ? (initialProfessionalId ?? '') : me.id);
+    setServiceId(''); setRoomId(''); setNotes(''); setError(null); setOutside(false); setDuration('');
+    setModality('PRESENCIAL');
+    const d = initialStart ?? (() => { const x = new Date(); x.setMinutes(0, 0, 0); x.setHours(x.getHours() + 1); return x; })();
+    setStart(toLocalInput(d));
+  }, [open, initialStart, initialProfessionalId, initialPatient, manageAll, me.id]);
+
+  const professional = pros.data?.find((p) => p.id === professionalId);
+  const serviceOptions = useMemo(() => (services.data ?? []).filter((s) => s.active && (!professional || s.discipline === professional.discipline)),
+    [services.data, professional]);
+  useEffect(() => {
+    if (serviceOptions.length && !serviceOptions.some((s) => s.id === serviceId)) setServiceId(serviceOptions[0].id);
+  }, [serviceOptions, serviceId]);
+  const service = services.data?.find((s) => s.id === serviceId);
+
+  const day = start.slice(0, 10);
+  const slots = useQuery<{ start: string; modality: string | null; room_id: string | null }[]>({
+    queryKey: ['availability', professionalId, day, serviceId],
+    queryFn: () => api('/availability', { query: { professionalId, date: day, serviceTypeId: serviceId } }),
+    enabled: open && !!professionalId && !!serviceId && !!day,
+  });
+
+  async function submit(force = false) {
+    if (!patient) return setError('Elige un paciente');
+    setBusy(true); setError(null);
+    try {
+      await api('/appointments', { method: 'POST', body: {
+        patientId: patient.id, professionalId, serviceTypeId: serviceId, start: new Date(start).toISOString(),
+        durationMinutes: duration || undefined, modality, roomId: modality === 'PRESENCIAL' ? roomId || null : null,
+        adminNotes: notes || undefined, allowOutsideSchedule: force,
+      } });
+      onCreated(); onClose();
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'FUERA_DE_HORARIO') setOutside(true);
+      else setError(errorText(e));
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <Modal open={open} onClose={onClose} title="Nueva cita" wide
+      footer={<>
+        <Button variant="secondary" onClick={onClose}>Cancelar</Button>
+        <Button loading={busy} onClick={() => submit(false)}>Agendar</Button>
+      </>}>
+      {error && <Alert>{error}</Alert>}
+      {outside && (
+        <Alert tone="amber">
+          La cita queda fuera del horario laboral del profesional o en un bloqueo.
+          <Button size="sm" variant="secondary" className="ml-2" loading={busy} onClick={() => submit(true)}>Agendar de todos modos</Button>
+        </Alert>
+      )}
+      <Field label="Paciente"><PatientPicker value={patient} onChange={setPatient} /></Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Profesional">
+          <Select value={professionalId} onChange={(e) => setProfessionalId(e.target.value)} disabled={!manageAll}>
+            <option value="">Elige…</option>
+            {pros.data?.map((p) => <option key={p.id} value={p.id}>{professionalName(p)}</option>)}
+          </Select>
+        </Field>
+        <Field label="Servicio">
+          <Select value={serviceId} onChange={(e) => setServiceId(e.target.value)} disabled={!professionalId}>
+            {!serviceOptions.length && <option value="">No hay servicios para esta disciplina</option>}
+            {serviceOptions.map((s) => <option key={s.id} value={s.id}>{s.name} · {s.duration_minutes} min</option>)}
+          </Select>
+        </Field>
+        <Field label="Modalidad">
+          <Select value={modality} onChange={(e) => setModality(e.target.value as typeof modality)}>
+            <option value="PRESENCIAL">Presencial</option><option value="EN_LINEA">En línea</option>
+          </Select>
+        </Field>
+        {modality === 'PRESENCIAL' && (
+          <Field label="Consultorio">
+            <Select value={roomId} onChange={(e) => setRoomId(e.target.value)} required>
+              <option value="">Elige…</option>
+              {rooms.data?.filter((r) => r.active).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+            </Select>
+          </Field>
+        )}
+        <Field label="Inicio"><Input type="datetime-local" value={start} step={3600} onChange={(e) => setStart(e.target.value)} /></Field>
+        <Field label="Duración (min)" hint={service ? `Por defecto ${service.duration_minutes} min` : undefined}>
+          <Input type="number" min={10} max={240} step={5} placeholder={service ? String(service.duration_minutes) : ''}
+            value={duration} onChange={(e) => setDuration(e.target.value ? Number(e.target.value) : '')} />
+        </Field>
+      </div>
+      {professionalId && serviceId && (
+        <div>
+          <p className="mb-1.5 text-sm font-medium text-slate-700">Horarios libres el {day ? fmtDateLong(`${day}T12:00:00`) : ''}</p>
+          {slots.isLoading ? <p className="text-sm text-slate-500">Buscando…</p>
+            : !slots.data?.length ? <p className="text-sm text-slate-500">Sin horarios libres ese día.</p>
+            : <div className="flex flex-wrap gap-1.5">
+                {slots.data.map((s) => (
+                  <button key={s.start} type="button"
+                    onClick={() => { setStart(toLocalInput(new Date(s.start))); if (s.modality) setModality(s.modality as typeof modality); if (s.room_id) setRoomId(s.room_id); }}
+                    className={`rounded-md border px-2 py-1 text-xs ${toLocalInput(new Date(s.start)) === start ? 'border-teal-700 bg-teal-700 text-white' : 'border-slate-300 hover:bg-slate-50'}`}>
+                    {fmtTime(s.start)}
+                  </button>
+                ))}
+              </div>}
+        </div>
+      )}
+      <Field label="Notas administrativas" hint="Solo datos administrativos (pagos, logística). Nunca información clínica.">
+        <Textarea value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} />
+      </Field>
+    </Modal>
+  );
+}
+
+export function AppointmentModal({ appointment, onClose, onChanged }: { appointment: Appointment | null; onClose: () => void; onChanged: () => void }) {
+  const can = useCan();
+  const [reason, setReason] = useState('');
+  const [cancelling, setCancelling] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const history = useQuery<{ from_status: string | null; to_status: string; reason: string | null; changed_at: string; cambiado_por: string }[]>({
+    queryKey: ['appointment-history', appointment?.id],
+    queryFn: () => api(`/appointments/${appointment!.id}/history`),
+    enabled: !!appointment,
+  });
+  useEffect(() => { setReason(''); setCancelling(false); setError(null); }, [appointment?.id]);
+  if (!appointment) return null;
+  const a = appointment;
+  const active = ['PROGRAMADA', 'CONFIRMADA'].includes(a.status);
+
+  async function setStatus(status: string, r?: string) {
+    setBusy(status); setError(null);
+    try {
+      await api(`/appointments/${a.id}/status`, { method: 'POST', body: { status, reason: r || undefined } });
+      onChanged(); onClose();
+    } catch (e) { setError(errorText(e)); } finally { setBusy(null); }
+  }
+
+  const st = APPOINTMENT_STATUS[a.status];
+  return (
+    <Modal open onClose={onClose} title="Detalle de la cita">
+      {error && <Alert>{error}</Alert>}
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          {can('patients:read_all', 'patients:read_assigned')
+            ? <Link href={`/pacientes/${a.patient_id}`} className="text-base font-semibold text-teal-800 hover:underline">{a.paciente}</Link>
+            : <p className="text-base font-semibold">{a.paciente}</p>}
+          {a.paciente_menor && <span className="ml-2 text-xs text-slate-500">(menor de edad)</span>}
+          <p className="text-sm text-slate-600">{a.profesional} · {a.servicio}</p>
+        </div>
+        <Badge tone={st.tone}>{st.label}</Badge>
+      </div>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+        <dt className="text-slate-500">Fecha</dt><dd>{capFirst(fmtDateLong(a.start))}</dd>
+        <dt className="text-slate-500">Horario</dt><dd>{fmtTime(a.start)} – {fmtTime(a.end)}</dd>
+        <dt className="text-slate-500">Modalidad</dt><dd>{MODALITY[a.modality]}{a.consultorio ? ` · ${a.consultorio}` : ''}</dd>
+        <dt className="text-slate-500">Recordatorio</dt>
+        <dd>{a.ultimo_recordatorio ? <Badge tone={REMINDER_STATUS[a.ultimo_recordatorio.status].tone}>{REMINDER_STATUS[a.ultimo_recordatorio.status].label}</Badge> : <span className="text-slate-400">No enviado</span>}</dd>
+        {a.admin_notes && <><dt className="text-slate-500">Notas</dt><dd>{a.admin_notes}</dd></>}
+        {a.cancel_reason && <><dt className="text-slate-500">Motivo de cancelación</dt><dd>{a.cancel_reason}</dd></>}
+      </dl>
+
+      {active && (
+        <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+          {a.status === 'PROGRAMADA' && <Button size="sm" variant="secondary" loading={busy === 'CONFIRMADA'} onClick={() => setStatus('CONFIRMADA')}>Confirmar</Button>}
+          <Button size="sm" loading={busy === 'ASISTIO'} onClick={() => setStatus('ASISTIO')}>Asistió</Button>
+          <Button size="sm" variant="secondary" loading={busy === 'NO_ASISTIO'} onClick={() => setStatus('NO_ASISTIO')}>No asistió</Button>
+          <Button size="sm" variant="danger" onClick={() => setCancelling(true)}>Cancelar cita</Button>
+        </div>
+      )}
+      {(a.status === 'ASISTIO' || a.status === 'NO_ASISTIO') && (
+        <div className="border-t border-slate-100 pt-3">
+          <Button size="sm" variant="ghost" loading={!!busy} onClick={() => setStatus(a.status === 'ASISTIO' ? 'NO_ASISTIO' : 'ASISTIO', 'Corrección')}>
+            Corregir a “{a.status === 'ASISTIO' ? 'No asistió' : 'Asistió'}”
+          </Button>
+        </div>
+      )}
+      {cancelling && (
+        <div className="space-y-2 rounded-md bg-red-50 p-3">
+          <Field label="Motivo de la cancelación"><Input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+          <div className="flex justify-end gap-2">
+            <Button size="sm" variant="secondary" onClick={() => setCancelling(false)}>Volver</Button>
+            <Button size="sm" variant="danger" disabled={reason.trim().length < 3} loading={busy === 'CANCELO'} onClick={() => setStatus('CANCELO', reason)}>Confirmar cancelación</Button>
+          </div>
+        </div>
+      )}
+      <details className="text-sm">
+        <summary className="cursor-pointer text-slate-600">Historial de la cita</summary>
+        <ul className="mt-2 space-y-1">
+          {history.data?.map((h, i) => (
+            <li key={i} className="text-slate-600">
+              <span className="text-slate-400">{fmtDateTime(h.changed_at)}</span> · {APPOINTMENT_STATUS[h.to_status]?.label}
+              {h.reason ? ` — ${h.reason}` : ''} <span className="text-slate-400">({h.cambiado_por})</span>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </Modal>
+  );
+}
+
+export { localDate };

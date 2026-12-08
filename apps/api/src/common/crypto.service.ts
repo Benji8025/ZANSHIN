@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes } from 'node:crypto';
 import { APP_CONFIG, AppConfig } from '../config';
 
 /**
@@ -13,9 +13,20 @@ import { APP_CONFIG, AppConfig } from '../config';
 export class CryptoService {
   private readonly keys: Record<string, Buffer>;
   private readonly active = 'v1';
+  private readonly indexKey: Buffer;
 
   constructor(@Inject(APP_CONFIG) config: AppConfig) {
     this.keys = { v1: Buffer.from(config.MASTER_KEY_V1, 'base64') };
+    // Llave distinta (derivada) para índices ciegos: no sirve para descifrar.
+    this.indexKey = Buffer.from(hkdfSync('sha256', this.keys.v1, Buffer.alloc(0), 'clinica:blind-index', 32));
+  }
+
+  /**
+   * Índice ciego: HMAC determinístico de un valor normalizado. Permite buscar
+   * por igualdad (p. ej. CURP) y detectar duplicados sin guardar el valor en claro.
+   */
+  blindIndex(value: string, purpose: string): Buffer {
+    return createHmac('sha256', this.indexKey).update(`${purpose}:${value.trim().toUpperCase()}`).digest();
   }
 
   encrypt(plaintext: string, aad: string): string {

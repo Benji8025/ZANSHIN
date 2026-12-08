@@ -192,6 +192,11 @@ describe('gestión de usuarios y RBAC', () => {
       expect((await u.client.req('GET', '/audit')).status).toBe(403);
       expect((await u.client.req('GET', '/staff')).status).toBe(200);
     }
+    // Los roles llegan como arreglo (no como literal de Postgres "{...}").
+    const staff = (await recepcion.client.req('GET', '/staff')).body;
+    expect(staff.find((s: any) => s.full_name === 'Ana López').roles).toEqual(['PSICOLOGIA']);
+    const users = (await director.client.req('GET', '/users')).body;
+    expect(users.find((u: any) => u.email === 'recepcion@clinica.mx').roles).toEqual(['RECEPCION']);
   });
 
   it('/auth/me expone permisos para que el frontend arme su vista', async () => {

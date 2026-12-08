@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+:root { color-scheme: light; }
+body { @apply bg-slate-50 text-slate-900 antialiased; }
+
+/* FullCalendar: tonos acordes al resto de la interfaz */
+.fc { --fc-border-color: var(--color-slate-200); --fc-today-bg-color: color-mix(in srgb, var(--color-teal-100) 45%, transparent);
+      --fc-button-bg-color: white; --fc-button-text-color: var(--color-slate-700); --fc-button-border-color: var(--color-slate-300);
+      --fc-button-hover-bg-color: var(--color-slate-50); --fc-button-hover-border-color: var(--color-slate-300);
+      --fc-button-active-bg-color: var(--color-teal-700); --fc-button-active-border-color: var(--color-teal-700);
+      --fc-non-business-color: color-mix(in srgb, var(--color-slate-200) 45%, transparent);
+      font-size: 0.85rem; }
+.fc .fc-button-primary:not(:disabled).fc-button-active { color: white; }
+.fc .fc-toolbar-title { font-size: 1.05rem; font-weight: 600; }
+.fc .fc-toolbar-title::first-letter { text-transform: uppercase; }
+.fc-event.cita-cancelo, .fc-event.cita-no_asistio { opacity: .55; text-decoration: line-through; }
+.fc-event.cita-programada { border-style: dashed !important; border-width: 1.5px; }
