@@ -183,6 +183,7 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
   - Cada medicamento se marca como no controlado, psicotrópico de los grupos II–III o del grupo IV, y el PDF imprime la leyenda que corresponde.
   - Los **estupefacientes (grupo I) no se emiten** en el sistema: requieren el recetario especial con código de barras de COFEPRIS.
   - Las leyendas son un apoyo y deben validarse con el responsable sanitario de la clínica.
+- **La clínica nunca surte medicamentos:** no hay inventario ni dispensación. La receta y sus leyendas están dirigidas a la farmacia externa que surte.
 - **Medicamentos activos:**
   - Se alimentan solos al emitir una receta, y una receta nueva del mismo fármaco **sustituye** el esquema anterior.
   - Psiquiatría registra también los medicamentos indicados **fuera de la clínica**.
