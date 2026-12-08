@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DbService, Db } from '../db/db.service';
 import { AuditService } from '../audit/audit.service';
 import { CryptoService } from '../common/crypto.service';
@@ -11,14 +11,16 @@ import { listPatientsSchema } from './patients.schemas';
 const isFrontDesk = (a: Actor) => a.roles.includes('DIRECCION') || a.roles.includes('RECEPCION');
 
 /** Base de acceso que se registra en la bitácora al consultar un paciente. */
-export const accessBasis = (a: Actor) =>
-  a.roles.includes('DIRECCION') ? 'DIRECCION' : a.roles.includes('RECEPCION') ? 'RECEPCION' : 'EQUIPO_TRATANTE';
+export const accessBasis = (a: Actor, readOnly = false) =>
+  a.roles.includes('DIRECCION') ? 'DIRECCION' : a.roles.includes('RECEPCION') ? 'RECEPCION'
+    : readOnly ? 'EQUIPO_TRATANTE_ALTA' : 'EQUIPO_TRATANTE';
 
 const PATIENT_COLUMNS = `
   p.id, p.first_name, p.last_name, p.second_last_name, p.preferred_name, p.birth_date,
   patient_is_minor(p.birth_date) AS es_menor, p.sex, p.gender_identity, p.phone, p.email, p.address,
   p.emergency_contact_name, p.emergency_contact_phone, p.preferred_channel, p.global_status,
-  p.curp_enc IS NOT NULL AS tiene_curp, p.created_at, p.updated_at`;
+  p.curp_enc IS NOT NULL AS tiene_curp, p.created_at, p.updated_at,
+  CASE WHEN app_is_front_desk() OR app_is_care_team(p.id) THEN 'EDICION' ELSE 'SOLO_LECTURA' END AS acceso`;
 
 const ASSIGNMENTS_JSON = `
   coalesce((SELECT jsonb_agg(jsonb_build_object(
@@ -58,7 +60,7 @@ export class PatientsService {
     return this.db.asActor(actor, meta, async (db) => {
       const patient = await this.load(db, id);
       await this.audit.log(db, { action: 'VIEW', entityType: 'patient', entityId: id, patientId: id,
-        accessBasis: accessBasis(actor), details: { seccion: 'administrativo' } });
+        accessBasis: accessBasis(actor, patient.acceso === 'SOLO_LECTURA'), details: { seccion: 'administrativo' } });
       return patient;
     });
   }
@@ -136,11 +138,38 @@ export class PatientsService {
     });
   }
 
+  /** Lanza 403 si el actor solo tiene acceso de lectura (equipo tratante con alta). */
+  async assertCanEdit(db: Db, id: string) {
+    const current = await this.load(db, id);
+    if (current.acceso === 'SOLO_LECTURA') {
+      throw new ForbiddenException('El paciente fue dado de alta: su expediente es de solo lectura para ti');
+    }
+    return current;
+  }
+
+  /**
+   * Status global. Un ALTA global cierra todas las asignaciones abiertas con
+   * ALTA, de modo que todo el equipo tratante conserva acceso de solo lectura.
+   */
   async changeStatus(actor: Actor, id: string, status: string, reason: string, meta: RequestMeta) {
     return this.db.asActor(actor, meta, async (db) => {
+      await this.assertCanEdit(db, id);
       const { rows: [p] } = await db.query('SELECT global_status FROM patients WHERE id = $1 FOR UPDATE', [id]);
-      if (!p) throw new NotFoundException('Paciente no encontrado');
       if (p.global_status === status) return this.load(db, id);
+      if (status === 'ALTA') {
+        const { rows: open } = await db.query(
+          'SELECT id, professional_id, status FROM care_assignments WHERE patient_id = $1 AND ended_on IS NULL', [id]);
+        if (!isFrontDesk(actor) && open.some((a) => a.professional_id !== actor.userId)) {
+          throw new ConflictException('Otros profesionales siguen atendiendo al paciente: da de alta tu asignación o pide el alta global a Recepción');
+        }
+        for (const a of open) {
+          await db.query(
+            `INSERT INTO patient_status_history (clinic_id, patient_id, assignment_id, from_status, to_status, reason, changed_by)
+             VALUES ($1,$2,$3,$4,'ALTA',$5,$6)`, [actor.clinicId, id, a.id, a.status, `Alta global: ${reason}`, actor.userId]);
+          await db.query(
+            `UPDATE care_assignments SET status = 'ALTA', ended_on = current_date, updated_at = now() WHERE id = $1`, [a.id]);
+        }
+      }
       await db.query('UPDATE patients SET global_status = $2, updated_at = now() WHERE id = $1', [id, status]);
       await db.query(
         `INSERT INTO patient_status_history (clinic_id, patient_id, from_status, to_status, reason, changed_by)

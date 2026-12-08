@@ -94,3 +94,20 @@ test('el profesional no ve recordatorios de citas ajenas', async () => {
   assert.equal(n1, 0);
   assert.equal(n2, 1);
 });
+
+test('tras el ALTA el profesional lee al paciente pero no lo modifica; tras una BAJA no lo ve', async () => {
+  await t.owner.query(`UPDATE care_assignments SET status='ALTA', ended_on=current_date WHERE id=$1`, [ids.a1]);
+  const seen = await t.asApp(ctx(ids.psi1, 'PSICOLOGIA'), c => c.query('SELECT id FROM patients').then(r => r.rows));
+  assert.deepEqual(seen.map(r => r.id), [ids.p1]);
+  const guardians = await t.asApp(ctx(ids.psi1, 'PSICOLOGIA'), c => c.query('SELECT 1 FROM patient_guardians').then(r => r.rowCount));
+  assert.equal(guardians, 1);
+  const n = await t.asApp(ctx(ids.psi1, 'PSICOLOGIA'),
+    c => c.query(`UPDATE patients SET global_status='ACTIVO' WHERE id=$1`, [ids.p1]).then(r => r.rowCount));
+  assert.equal(n, 0);
+  await assert.rejects(t.asApp(ctx(ids.psi1, 'PSICOLOGIA'), appt(ids.p1, ids.psi1, '2027-02-01 09:00-06', '2027-02-01 09:50-06')),
+    /row-level security/);
+
+  await t.owner.query(`UPDATE care_assignments SET status='BAJA' WHERE id=$1`, [ids.a1]);
+  const none = await t.asApp(ctx(ids.psi1, 'PSICOLOGIA'), c => c.query('SELECT 1 FROM patients').then(r => r.rowCount));
+  assert.equal(none, 0);
+});

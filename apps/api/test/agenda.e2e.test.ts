@@ -206,20 +206,61 @@ describe('status de citas y alta', () => {
     expect((await rec.req('POST', `/appointments/${id.apDiego}/status`, { status: 'CANCELO' })).status).toBe(400);
   });
 
-  it('al dar de alta su asignación, el profesional deja de ver al paciente', async () => {
+  it('al dar de alta su asignación, el profesional conserva el expediente en solo lectura', async () => {
     const p = (await ana.req('GET', `/patients/${id.carla}`)).body;
+    expect(p.acceso).toBe('EDICION');
     const assignment = p.equipo_tratante.find((e: any) => e.profesionalId === id.ana);
     const r = await ana.req('POST', `/assignments/${assignment.id}/status`, { status: 'ALTA', reason: 'Objetivos terapéuticos cumplidos' });
     expect(r.body).toEqual({ ok: true, asignacionCerrada: true });
-    expect((await ana.req('GET', `/patients/${id.carla}`)).status).toBe(404);
-    const hist = (await rec.req('GET', `/patients/${id.carla}/status-history`)).body;
+
+    // Lectura: sí. Expediente, tutores e historial siguen visibles.
+    const after = await ana.req('GET', `/patients/${id.carla}`);
+    expect(after.status).toBe(200);
+    expect(after.body.acceso).toBe('SOLO_LECTURA');
+    expect((await ana.req('GET', '/patients')).body.items.find((x: any) => x.id === id.carla).acceso).toBe('SOLO_LECTURA');
+    const hist = (await ana.req('GET', `/patients/${id.carla}/status-history`)).body;
     expect(hist[0]).toMatchObject({ to_status: 'ALTA', profesional: 'Psic. Ana López' });
+
+    // Escritura: no.
+    const st = await ana.req('POST', `/patients/${id.carla}/status`, { status: 'ACTIVO', reason: 'Intento' });
+    expect(st.status).toBe(403);
+    expect(st.body.message).toMatch(/solo lectura/);
+    const ap = await ana.req('POST', '/appointments', { patientId: id.carla, professionalId: id.ana,
+      serviceTypeId: id.svcPsi, start: at(tuesday, '12:00'), modality: 'PRESENCIAL', roomId: id.room });
+    expect(ap.status).toBe(403);
+
+    // Un profesional que nunca la atendió sigue sin verla.
+    expect((await luis.req('GET', `/patients/${id.carla}`)).status).toBe(404);
+  });
+
+  it('si el paciente regresa, una nueva asignación devuelve el acceso de edición', async () => {
+    expect((await rec.req('POST', `/patients/${id.carla}/assignments`, { professionalId: id.ana })).status).toBe(201);
+    expect((await ana.req('GET', `/patients/${id.carla}`)).body.acceso).toBe('EDICION');
+  });
+
+  it('el alta global cierra todas las asignaciones y deja el expediente en solo lectura para todo el equipo', async () => {
+    // Diego lo atiende el Dr. Pérez; Recepción agrega también a Luis.
+    await rec.req('POST', `/patients/${id.diego}/assignments`, { professionalId: id.luis });
+    // Un clínico no puede dar alta global si otro profesional sigue atendiendo.
+    const blocked = await perez.req('POST', `/patients/${id.diego}/status`, { status: 'ALTA', reason: 'Alta' });
+    expect(blocked.status).toBe(409);
+    const r = await rec.req('POST', `/patients/${id.diego}/status`, { status: 'ALTA', reason: 'Concluyó tratamiento' });
+    expect(r.status).toBe(201);
+    expect(r.body.global_status).toBe('ALTA');
+    expect(r.body.equipo_tratante).toEqual([]);
+    for (const c of [perez, luis]) {
+      const p = await c.req('GET', `/patients/${id.diego}`);
+      expect(p.status).toBe(200);
+      expect(p.body.acceso).toBe('SOLO_LECTURA');
+      expect(p.body.tutores).toHaveLength(1);
+    }
   });
 
   it('la bitácora registra las consultas de expediente con su base de acceso', async () => {
     const { body } = await t.director.req('GET', `/audit?patientId=${id.carla}&action=VIEW`);
     const bases = new Set(body.items.map((i: any) => i.access_basis));
     expect(bases).toContain('EQUIPO_TRATANTE');
+    expect(bases).toContain('EQUIPO_TRATANTE_ALTA');
     expect(bases).toContain('RECEPCION');
     expect((await t.director.req('GET', '/audit/verify')).body.integra).toBe(true);
   });
