@@ -45,11 +45,28 @@ Archivos: `deploy/Dockerfile`, `deploy/docker-compose.prod.yml`, `deploy/Caddyfi
 - **VM 2 (Jitsi):** Ampere A1, 2 OCPU / 12 GB, Ubuntu 24.04.
 - **DNS:** un registro A `agenda.tu-clinica.mx` → IP pública de la VM 1 y `meet.tu-clinica.mx` → IP de la VM 2. Reservar las IP públicas (*Reserved Public IP*) para que no cambien.
 
-Las imágenes Ampere son ARM64: se compilan en la misma VM. Las dependencias nativas (argon2, SWC de Next y Nest) traen binarios para `linux-arm64`. La compilación completa se probó en x86-64; en ARM no se pudo probar desde el entorno de desarrollo, así que la primera instalación debe confirmarla.
+Las VM Ampere son ARM64: las imágenes se compilan en la misma VM. **Probado el 08-12-2026 en ARM64 (emulado con QEMU):**
+- las tres imágenes compilan;
+- todo el stack corre en `aarch64` (Postgres y Caddy incluidos);
+- argon2 crea la clínica y el usuario;
+- el inicio de sesión con MFA, el cambio de contraseña y las 11 pantallas funcionan;
+- `ops/security/check.sh` queda «todo en orden», redirección a HTTPS incluida;
+- el respaldo cifrado y su prueba de restauración pasan.
+
+En la VM real la compilación será más rápida que emulada; la memoria de intercambio que crea `preparar-vm.sh` evita que Next se quede sin RAM al compilar.
 
 ## 3. Endurecer cada VM
 
-Como el usuario `ubuntu` inicial:
+**Forma rápida:** `deploy/oracle/preparar-vm.sh` aplica todo este apartado (y en la VM 1 instala además las herramientas de respaldo, crea el usuario `clinica-backup` y 4 GB de memoria de intercambio). Cópialo a la VM y córrelo como el usuario `ubuntu`, que ya debe tener tu llave SSH:
+
+```bash
+scp deploy/oracle/preparar-vm.sh ubuntu@<ip>:
+```
+```bash
+sudo bash preparar-vm.sh sistema
+```
+
+En la VM de Jitsi usa `jitsi` en lugar de `sistema`. Antes de cerrar la sesión, comprueba desde otra terminal que puedes entrar. Lo que hace el script, paso a paso, por si se prefiere a mano:
 
 1. **Actualizar y activar actualizaciones automáticas de seguridad:**
    ```bash

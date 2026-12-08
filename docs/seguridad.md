@@ -43,7 +43,7 @@ Cookie de sesión                           ✔ HttpOnly · Secure · SameSite=S
 Límite de intentos de inicio de sesión     ✔ 429 al intento 12, también con X-Forwarded-For inventado
 ```
 
-La redirección de HTTP a HTTPS no se pudo probar en local (el puerto 80 no estaba publicado); Caddy la hace por omisión y el script la revisa en producción.
+La redirección de HTTP a HTTPS también se comprobó (308). Todo lo anterior se repitió con el stack completo compilado para **ARM64** (la arquitectura de las VM de Oracle), con el mismo resultado.
 
 Aislamiento comprobado dentro de los contenedores:
 
