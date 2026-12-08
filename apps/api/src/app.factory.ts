@@ -1,0 +1,32 @@
+import 'reflect-metadata';
+import { NestFactory } from '@nestjs/core';
+import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
+import fastifyCookie from '@fastify/cookie';
+import { randomUUID } from 'node:crypto';
+import { AppModule } from './app.module';
+import { AppConfig } from './config';
+
+export async function createApp(config: AppConfig): Promise<NestFastifyApplication> {
+  const adapter = new FastifyAdapter({ trustProxy: true, bodyLimit: 1_000_000, genReqId: () => randomUUID() });
+  const app = await NestFactory.create<NestFastifyApplication>(AppModule.forRoot(config), adapter, {
+    logger: process.env.NODE_ENV === 'test' ? false : ['error', 'warn', 'log'],
+  });
+  await app.register(fastifyCookie);
+  app.enableCors({ origin: config.WEB_ORIGIN, credentials: true });
+
+  const fastify = app.getHttpAdapter().getInstance();
+  fastify.addHook('onRequest', async (req, reply) => {
+    // CSRF: además de SameSite=Strict, rechazar escrituras desde otro origen.
+    const origin = req.headers.origin;
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && origin && origin !== config.WEB_ORIGIN) {
+      return reply.code(403).send({ statusCode: 403, message: 'Origen no permitido' });
+    }
+  });
+  fastify.addHook('onSend', async (_req, reply) => {
+    reply.header('Cache-Control', 'no-store');          // nada de datos sensibles en caché
+    reply.header('X-Content-Type-Options', 'nosniff');
+    reply.header('Referrer-Policy', 'no-referrer');
+    reply.header('X-Frame-Options', 'DENY');
+  });
+  return app;
+}

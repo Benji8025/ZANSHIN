@@ -1,0 +1,17 @@
+{
+  "name": "@clinica/db",
+  "private": true,
+  "scripts": {
+    "migrate": "node scripts/migrate.mjs",
+    "seed": "node scripts/seed.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "argon2": "^0.44.0",
+    "pg": "^8.16.0"
+  },
+  "exports": {
+    "./scripts/migrate.mjs": "./scripts/migrate.mjs",
+    "./scripts/seed.mjs": "./scripts/seed.mjs"
+  }
+}

@@ -1,0 +1,46 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+import { APP_CONFIG, AppConfig } from '../config';
+
+/**
+ * Cifrado de campos sensibles con AES-256-GCM.
+ * Formato: v1:<iv>:<tag>:<ciphertext> (base64). El prefijo de versión permite
+ * rotar la llave maestra sin romper datos existentes.
+ * `aad` (datos asociados) liga el texto cifrado a su dueño: si alguien copia
+ * el valor a otra fila, ya no descifra.
+ */
+@Injectable()
+export class CryptoService {
+  private readonly keys: Record<string, Buffer>;
+  private readonly active = 'v1';
+
+  constructor(@Inject(APP_CONFIG) config: AppConfig) {
+    this.keys = { v1: Buffer.from(config.MASTER_KEY_V1, 'base64') };
+  }
+
+  encrypt(plaintext: string, aad: string): string {
+    const iv = randomBytes(12);
+    const cipher = createCipheriv('aes-256-gcm', this.keys[this.active], iv);
+    cipher.setAAD(Buffer.from(aad));
+    const ct = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
+    return [this.active, iv.toString('base64'), cipher.getAuthTag().toString('base64'), ct.toString('base64')].join(':');
+  }
+
+  decrypt(payload: string, aad: string): string {
+    const [version, iv, tag, ct] = payload.split(':');
+    const key = this.keys[version];
+    if (!key) throw new Error(`Llave de cifrado desconocida: ${version}`);
+    const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64'));
+    decipher.setAAD(Buffer.from(aad));
+    decipher.setAuthTag(Buffer.from(tag, 'base64'));
+    return Buffer.concat([decipher.update(Buffer.from(ct, 'base64')), decipher.final()]).toString('utf8');
+  }
+
+  static newToken(): string {
+    return randomBytes(32).toString('base64url');
+  }
+
+  static hashToken(token: string): Buffer {
+    return createHash('sha256').update(token).digest();
+  }
+}

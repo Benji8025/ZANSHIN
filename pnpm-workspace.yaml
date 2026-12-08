@@ -1,0 +1,8 @@
+packages:
+  - apps/*
+  - packages/*
+  - db
+onlyBuiltDependencies:
+  - argon2
+  - "@swc/core"
+  - esbuild

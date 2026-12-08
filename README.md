@@ -1,0 +1,53 @@
+# Clínica · Sistema de gestión para salud mental
+
+Monorepo del sistema de gestión clínica: agenda, expediente con confidencialidad por capas, recetas, documentos legales, cobros y auditoría.
+Arquitectura y decisiones: [`docs/arquitectura.md`](docs/arquitectura.md).
+
+## Estructura
+
+```
+apps/api/              API NestJS + Fastify (autenticación, usuarios, bitácora…)
+packages/permissions/  Matriz de permisos por rol (la usan la API y el frontend)
+db/migrations/         Migraciones SQL (esquema, RLS, auditoría)
+db/scripts/            migrate.mjs, seed.mjs
+db/tests/              Pruebas de seguridad a nivel base de datos (RLS)
+```
+
+## Arranque local
+
+Requisitos: Node 22+, pnpm 10+ y Docker (o un PostgreSQL 16 local).
+
+```bash
+pnpm install
+docker compose up -d db
+cp .env.example .env        # y llena MASTER_KEY_V1 (ver comentario)
+pnpm db:migrate
+pnpm db:seed --clinic "Mi Clínica" --email director@miclinica.mx --name "Nombre Director"
+pnpm build && pnpm --filter @clinica/api start
+```
+
+Primer ingreso:
+1. `POST /auth/login`
+2. `POST /auth/mfa/setup`: escanear el `otpauthUrl` con Google Authenticator, Authy o similar.
+3. `POST /auth/mfa/activate`
+4. `POST /auth/password`: cambiar la contraseña temporal.
+
+## Pruebas
+
+```bash
+TEST_PG_ADMIN_URL=postgres://postgres:postgres@localhost:5432/postgres pnpm test
+```
+
+Las pruebas crean y borran bases de datos temporales.
+
+## Endpoints (Fase 0)
+
+| Método | Ruta | Quién |
+|---|---|---|
+| GET | `/health` | público |
+| POST | `/auth/login`, `/auth/mfa/setup`, `/auth/mfa/activate`, `/auth/mfa/verify`, `/auth/password`, `/auth/logout` | usuario |
+| GET | `/auth/me` (perfil, roles, permisos), `/auth/sessions` · DELETE `/auth/sessions/:id` | usuario |
+| GET | `/staff` (directorio del personal) | todo el personal |
+| GET/POST/PATCH | `/users`, `/users/:id` | Dirección |
+| POST | `/users/:id/reset-password`, `/users/:id/reset-mfa`, `/users/:id/revoke-sessions` | Dirección |
+| GET | `/audit` (filtros: `patientId`, `actorId`, `action`, `entityType`, `from`, `to`), `/audit/verify` | Dirección |
