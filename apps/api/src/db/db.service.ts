@@ -1,5 +1,9 @@
 import { Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
-import { Pool, PoolClient } from 'pg';
+import { Pool, PoolClient, types } from 'pg';
+
+// Las columnas `date` (fecha de nacimiento, de sesión…) se devuelven tal cual, "YYYY-MM-DD".
+// Convertirlas a Date las pondría a medianoche de la zona del servidor y podrían correrse un día.
+types.setTypeParser(types.builtins.DATE, (v) => v);
 import { APP_CONFIG, AppConfig } from '../config';
 import type { Actor, RequestMeta } from '../common/actor';
 

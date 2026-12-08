@@ -8,6 +8,8 @@ const CONSTRAINT_MESSAGES: Record<string, string> = {
   appointments_no_overlap_patient: 'El paciente ya tiene otra cita en ese horario',
   care_assignments_one_open: 'Ese profesional ya está asignado a este paciente',
   patients_curp_bidx: 'Ya existe un paciente con esa CURP',
+  note_shares_one_open: 'Ya hay una solicitud o propuesta abierta entre esos profesionales para este paciente',
+  clinical_notes_one_per_appointment: 'Ya existe tu nota de esa cita',
 };
 
 /** Traduce errores de PostgreSQL a respuestas HTTP comprensibles, sin filtrar detalles internos. */
