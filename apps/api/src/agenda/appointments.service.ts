@@ -43,7 +43,9 @@ export const APPOINTMENT_SELECT = `
          pp.calendar_color AS color, a.service_type_id, st.name AS servicio, a.room_id, r.name AS consultorio,
          a.admin_notes, a.cancel_reason, a.video_room IS NOT NULL AS video_sala, a.video_guest_hash IS NOT NULL AS video_enlace,
          (SELECT jsonb_build_object('status', rm.status, 'enviado', rm.sent_at, 'canal', rm.channel)
-            FROM reminders rm WHERE rm.appointment_id = a.id ORDER BY rm.created_at DESC LIMIT 1) AS ultimo_recordatorio
+            FROM reminders rm WHERE rm.appointment_id = a.id ORDER BY rm.created_at DESC LIMIT 1) AS ultimo_recordatorio,
+         CASE WHEN app_is_front_desk() THEN (SELECT jsonb_build_object('pct', d.pct, 'requerido', d.required, 'pagado', d.paid, 'paquete', d.by_package)
+                                               FROM appointment_deposit(a.id) d) END AS anticipo
     FROM appointments a
     JOIN patients p ON p.id = a.patient_id
     JOIN users u ON u.id = a.professional_id

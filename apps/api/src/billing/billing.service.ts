@@ -167,12 +167,17 @@ export class BillingService {
         if (!s) throw new ConflictException('Para recibir efectivo primero abre la caja');
         cash = s.id;
       }
+      if (b.appointmentId) {
+        const { rows: [ap] } = await db.query(`SELECT patient_id, status FROM appointments WHERE id = $1`, [b.appointmentId]);
+        if (!ap || ap.patient_id !== patientId) throw new BadRequestException('La cita no es de este paciente');
+        if (!['PROGRAMADA', 'CONFIRMADA', 'ASISTIO'].includes(ap.status)) throw new ConflictException('La cita ya no está activa; registra el pago sin ligarlo a ella');
+      }
       const { rows: [p] } = await db.query(
-        `INSERT INTO payments (clinic_id, patient_id, folio, amount, method, reference, payer_name, notes, cash_session_id, received_by)
-         VALUES (app_clinic_id(), $1, next_folio('REC'), $2, $3, $4, $5, $6, $7, app_user_id()) RETURNING id, folio`,
-        [patientId, b.amount, b.method, b.reference ?? null, b.payerName ?? null, b.notes ?? null, cash]);
+        `INSERT INTO payments (clinic_id, patient_id, folio, amount, method, reference, payer_name, notes, cash_session_id, received_by, appointment_id)
+         VALUES (app_clinic_id(), $1, next_folio('REC'), $2, $3, $4, $5, $6, $7, app_user_id(), $8) RETURNING id, folio`,
+        [patientId, b.amount, b.method, b.reference ?? null, b.payerName ?? null, b.notes ?? null, cash, b.appointmentId ?? null]);
       await this.audit.log(db, { action: 'PAYMENT_RECEIVED', entityType: 'payment', entityId: p.id, patientId,
-        details: { folio: p.folio, amount: b.amount, method: b.method } });
+        details: { folio: p.folio, amount: b.amount, method: b.method, ...(b.appointmentId ? { anticipoDeCita: b.appointmentId } : {}) } });
       return { id: p.id, folio: p.folio };
     });
   }
@@ -304,15 +309,42 @@ export class BillingService {
 
   // --- Configuración ---------------------------------------------------
   settings(a: Actor, m: RequestMeta) {
-    return this.db.asActor(a, m, async (db) =>
-      ({ noShowFeePct: (await db.query(`SELECT no_show_fee_pct FROM clinics WHERE id = app_clinic_id()`)).rows[0].no_show_fee_pct }));
+    return this.db.asActor(a, m, (db) => this.readSettings(db));
   }
 
   updateSettings(a: Actor, b: In<typeof settingsSchema>, m: RequestMeta) {
     return this.db.asActor(a, m, async (db) => {
-      await db.query(`UPDATE clinics SET no_show_fee_pct = $1 WHERE id = app_clinic_id()`, [b.noShowFeePct]);
-      await this.audit.log(db, { action: 'BILLING_SETTINGS_UPDATED', entityType: 'clinic', entityId: a.clinicId, details: { ...b } });
-      return b;
+      await db.query(
+        `UPDATE clinics SET no_show_fee_pct = $1, deposit_pct = coalesce($2, deposit_pct),
+                payment_instructions = CASE WHEN $3::text IS NULL THEN payment_instructions ELSE nullif($3, '') END
+          WHERE id = app_clinic_id()`, [b.noShowFeePct, b.depositPct ?? null, b.paymentInstructions ?? null]);
+      await this.audit.log(db, { action: 'BILLING_SETTINGS_UPDATED', entityType: 'clinic', entityId: a.clinicId,
+        details: { noShowFeePct: b.noShowFeePct, depositPct: b.depositPct, instrucciones: b.paymentInstructions !== undefined } });
+      return this.readSettings(db);
+    });
+  }
+
+  private async readSettings(db: Db) {
+    const { rows: [c] } = await db.query(
+      `SELECT no_show_fee_pct, deposit_pct, payment_instructions FROM clinics WHERE id = app_clinic_id()`);
+    return { noShowFeePct: c.no_show_fee_pct, depositPct: c.deposit_pct, paymentInstructions: c.payment_instructions ?? '' };
+  }
+
+  /** Citas próximas (hoy en adelante, N días) cuyo anticipo no está completo. */
+  depositsPending(a: Actor, days: number, m: RequestMeta) {
+    return this.db.asActor(a, m, async (db) => {
+      const { rows } = await db.query(
+        `SELECT a.id AS appointment_id, a.patient_id, concat_ws(' ', p.first_name, p.last_name) AS paciente, p.phone,
+                lower(a.period) AS starts_at, a.status, st.name AS servicio, coalesce(pp.display_name, u.full_name) AS profesional,
+                d.required, d.paid
+           FROM appointments a JOIN patients p ON p.id = a.patient_id JOIN service_types st ON st.id = a.service_type_id
+           JOIN users u ON u.id = a.professional_id LEFT JOIN professional_profiles pp ON pp.user_id = a.professional_id
+           CROSS JOIN LATERAL appointment_deposit(a.id) d
+          WHERE a.clinic_id = app_clinic_id() AND a.status IN ('PROGRAMADA', 'CONFIRMADA')
+            AND lower(a.period) >= now() AND lower(a.period) < now() + make_interval(days => $1)
+            AND d.required > d.paid
+          ORDER BY lower(a.period) LIMIT 200`, [days]);
+      return rows.map((r) => ({ ...r, required: n(r.required), paid: n(r.paid), missing: n(r.required) - n(r.paid) }));
     });
   }
 

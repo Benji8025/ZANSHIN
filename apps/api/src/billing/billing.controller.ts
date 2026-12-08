@@ -61,6 +61,12 @@ export class BillingController {
     return sendFile(res, { ...f, mimeType: 'application/pdf' });
   }
 
+  @Get('billing/deposits-pending')
+  depositsPending(@CurrentActor() a: Actor, @Meta() m: RequestMeta, @Query('days') days?: string) {
+    const d = Math.min(Math.max(Number.parseInt(days ?? '7', 10) || 7, 1), 31);
+    return this.billing.depositsPending(a, d, m);
+  }
+
   @Get('billing/pending')
   pending(@CurrentActor() a: Actor, @Meta() m: RequestMeta) { return this.billing.pending(a, m); }
 

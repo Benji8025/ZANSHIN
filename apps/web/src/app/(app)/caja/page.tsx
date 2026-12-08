@@ -18,6 +18,8 @@ interface CashSession {
     patient_id: string; paciente: string; recibio: string }[];
 }
 interface Pending { debtors: { patient_id: string; paciente: string; phone: string | null; balance: number; desde: string | null }[]; unbilled: Unbilled[] }
+interface DepositPending { appointment_id: string; patient_id: string; paciente: string; phone: string | null; starts_at: string; status: string;
+  servicio: string; profesional: string; required: number; paid: number; missing: number }
 type History = (Omit<CashSession, 'byMethod' | 'payments'> & { difference: number })[];
 
 const Diff = ({ v }: { v: number }) => v === 0 ? <Badge tone="green">Cuadra</Badge>
@@ -48,6 +50,7 @@ function CashView() {
   const qc = useQueryClient();
   const cur = useQuery<{ open: CashSession | null }>({ queryKey: ['cash-current'], queryFn: () => api('/cash/current'), refetchInterval: 60_000 });
   const pending = useQuery<Pending>({ queryKey: ['billing-pending'], queryFn: () => api('/billing/pending') });
+  const deposits = useQuery<DepositPending[]>({ queryKey: ['deposits-pending'], queryFn: () => api('/billing/deposits-pending', { query: { days: '7' } }) });
   const history = useQuery<History>({ queryKey: ['cash-history'], queryFn: () => api('/cash/sessions') });
   const [modal, setModal] = useState<null | 'close' | { detail: string }>(null);
   const [opening, setOpening] = useState('');
@@ -109,6 +112,25 @@ function CashView() {
                       <p className="text-xs text-slate-500">{d.desde && `Desde ${fmtDay(d.desde)}`}{d.phone && ` · ${d.phone}`}</p>
                     </div>
                     <span className="font-medium tabular-nums text-amber-800">{money(d.balance)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+          <Card title="Citas sin anticipo (7 días)">
+            <p className="mb-2 text-xs text-slate-500">Al confirmar se pide al paciente el anticipo; de preferencia por transferencia o tarjeta. Regístralo desde la cita en la agenda.</p>
+            {deposits.isLoading ? <Spinner /> : !deposits.data?.length ? <p className="text-sm text-slate-500">Todas las citas próximas tienen su anticipo.</p> : (
+              <ul className="divide-y divide-slate-100">
+                {deposits.data.map((d) => (
+                  <li key={d.appointment_id} className="flex items-center justify-between gap-2 py-2 text-sm">
+                    <div>
+                      <Link href={`/pacientes/${d.patient_id}?seccion=cuenta`} className="font-medium text-teal-800 hover:underline">{d.paciente}</Link>
+                      <p className="text-xs text-slate-500">{fmtDateTime(d.starts_at)} · {d.profesional}{d.status === 'CONFIRMADA' ? ' · confirmada' : ''}{d.phone && ` · ${d.phone}`}</p>
+                    </div>
+                    <span className="text-right">
+                      <span className="block font-medium tabular-nums text-amber-800">{money(d.missing)}</span>
+                      {d.paid > 0 && <span className="text-xs text-slate-500">pagó {money(d.paid)}</span>}
+                    </span>
                   </li>
                 ))}
               </ul>

@@ -8,7 +8,10 @@ import { Button, Spinner } from '@/components/ui';
 interface View {
   clinic: string; professional: string; recipient: string; startsAt: string; timezone: string; modality: 'PRESENCIAL' | 'EN_LINEA';
   room: string | null; appointmentStatus: string; response: string; canConfirm: boolean; canCancel: boolean; video: boolean;
+  deposit: { pct: number; amount: number; total: number; paid: number; instructions: string | null } | null;
 }
+
+const mxn = (n: number) => n.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
 
 const when = (iso: string, tz: string) => new Intl.DateTimeFormat('es-MX', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long',
   hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
@@ -61,6 +64,16 @@ export default function ConfirmPage() {
             {!['PROGRAMADA', 'CONFIRMADA', 'CANCELO'].includes(v.appointmentStatus) && !v.video &&
               <p className="text-slate-700">Esta cita ya no admite cambios desde aquí. Comunícate con la clínica.</p>}
           </div>
+
+          {v.deposit && ['PROGRAMADA', 'CONFIRMADA'].includes(v.appointmentStatus) && (
+            <div className="mt-4 rounded-md border border-amber-200 bg-amber-50 p-3 text-left text-sm text-amber-950">
+              <p className="font-medium">{v.appointmentStatus === 'CONFIRMADA' ? 'Para asegurar tu lugar' : 'Al confirmar'}, te pedimos un anticipo de {mxn(v.deposit.amount)}
+                {' '}({v.deposit.paid > 0 ? `faltante del ${v.deposit.pct} %` : `${v.deposit.pct} % de la sesión`}).</p>
+              {v.deposit.instructions
+                ? <p className="mt-1 whitespace-pre-line">{v.deposit.instructions}</p>
+                : <p className="mt-1">La clínica te indicará cómo pagarlo por transferencia o con tarjeta.</p>}
+            </div>
+          )}
 
           {msg && <p className="mt-3 text-sm text-red-700" role="alert">{msg}</p>}
 

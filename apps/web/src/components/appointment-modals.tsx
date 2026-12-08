@@ -8,6 +8,7 @@ import { useProfessionals, useRooms, useServiceTypes, professionalName } from '@
 import { APPOINTMENT_STATUS, MODALITY, REMINDER_STATUS, fmtDateLong, capFirst, fmtDateTime, fmtTime, localDate, toLocalInput } from '@/lib/labels';
 import { Alert, Badge, Button, Field, Input, Modal, Select, Textarea } from './ui';
 import { PatientPicker, type PatientOption } from './patient-picker';
+import { PaymentModal, money } from './billing';
 
 export interface Appointment {
   id: string; start: string; end: string; status: string; modality: string;
@@ -16,11 +17,15 @@ export interface Appointment {
   consultorio: string | null; admin_notes: string | null; cancel_reason: string | null;
   ultimo_recordatorio: { status: string; enviado: string | null; canal: string } | null;
   video_sala?: boolean; video_enlace?: boolean;
+  /** Solo para Recepción y Dirección. */
+  anticipo?: { pct: number; requerido: number; pagado: number; paquete: boolean } | null;
 }
 
-export function NewAppointmentModal({ open, onClose, onCreated, initialStart, initialProfessionalId, initialPatient }: {
+export function NewAppointmentModal({ open, onClose, onCreated, initialStart, initialProfessionalId, initialPatient, initialServiceId, initialModality, initialRoomId, title = 'Nueva cita' }: {
   open: boolean; onClose: () => void; onCreated: () => void;
   initialStart?: Date; initialProfessionalId?: string; initialPatient?: PatientOption | null;
+  /** Para «Agendar siguiente cita»: mismo servicio, modalidad y consultorio que la sesión que terminó. */
+  initialServiceId?: string; initialModality?: string; initialRoomId?: string | null; title?: string;
 }) {
   const me = useMe();
   const can = useCan();
@@ -45,11 +50,11 @@ export function NewAppointmentModal({ open, onClose, onCreated, initialStart, in
     if (!open) return;
     setPatient(initialPatient ?? null);
     setProfessionalId(manageAll ? (initialProfessionalId ?? '') : me.id);
-    setServiceId(''); setRoomId(''); setNotes(''); setError(null); setOutside(false); setDuration('');
-    setModality('PRESENCIAL');
+    setServiceId(initialServiceId ?? ''); setRoomId(initialRoomId ?? ''); setNotes(''); setError(null); setOutside(false); setDuration('');
+    setModality(initialModality === 'EN_LINEA' ? 'EN_LINEA' : 'PRESENCIAL');
     const d = initialStart ?? (() => { const x = new Date(); x.setMinutes(0, 0, 0); x.setHours(x.getHours() + 1); return x; })();
     setStart(toLocalInput(d));
-  }, [open, initialStart, initialProfessionalId, initialPatient, manageAll, me.id]);
+  }, [open, initialStart, initialProfessionalId, initialPatient, initialServiceId, initialModality, initialRoomId, manageAll, me.id]);
 
   const professional = pros.data?.find((p) => p.id === professionalId);
   const serviceOptions = useMemo(() => (services.data ?? []).filter((s) => s.active && (!professional || s.discipline === professional.discipline)),
@@ -83,7 +88,7 @@ export function NewAppointmentModal({ open, onClose, onCreated, initialStart, in
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="Nueva cita" wide
+    <Modal open={open} onClose={onClose} title={title} wide
       footer={<>
         <Button variant="secondary" onClick={onClose}>Cancelar</Button>
         <Button loading={busy} onClick={() => submit(false)}>Agendar</Button>
@@ -162,9 +167,19 @@ export function AppointmentModal({ appointment, onClose, onChanged }: { appointm
     queryFn: () => api(`/appointments/${appointment!.id}/history`),
     enabled: !!appointment,
   });
-  useEffect(() => { setReason(''); setCancelling(false); setError(null); }, [appointment?.id]);
+  const [next, setNext] = useState(false);
+  useEffect(() => { setReason(''); setCancelling(false); setError(null); setNext(false); }, [appointment?.id]);
+  // Memorizados: el formulario de la cita nueva se reinicia cuando cambian.
+  const nextPatient = useMemo<PatientOption | null>(() => appointment && { id: appointment.patient_id, first_name: appointment.paciente, last_name: '' },
+    [appointment]);
+  const nextStart = useMemo(() => { if (!appointment) return undefined; const d = new Date(appointment.start); d.setDate(d.getDate() + 7); return d; }, [appointment]);
   if (!appointment) return null;
   const a = appointment;
+  if (next) {
+    return <NewAppointmentModal open onClose={() => { setNext(false); onClose(); }} onCreated={onChanged}
+      initialStart={nextStart} initialProfessionalId={a.professional_id} initialPatient={nextPatient} title="Agendar siguiente cita"
+      initialServiceId={a.service_type_id} initialModality={a.modality} initialRoomId={a.room_id} />;
+  }
   const active = ['PROGRAMADA', 'CONFIRMADA'].includes(a.status);
 
   async function setStatus(status: string, r?: string) {
@@ -199,6 +214,7 @@ export function AppointmentModal({ appointment, onClose, onChanged }: { appointm
         {a.cancel_reason && <><dt className="text-slate-500">Motivo de cancelación</dt><dd>{a.cancel_reason}</dd></>}
       </dl>
 
+      {active && a.anticipo && <DepositBox a={a} onDone={() => { onChanged(); onClose(); }} />}
       {a.modality === 'EN_LINEA' && ['PROGRAMADA', 'CONFIRMADA', 'ASISTIO'].includes(a.status) && <VideoActions a={a} onChanged={onChanged} />}
       {active && (
         <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
@@ -209,7 +225,9 @@ export function AppointmentModal({ appointment, onClose, onChanged }: { appointm
         </div>
       )}
       {(a.status === 'ASISTIO' || a.status === 'NO_ASISTIO') && (
-        <div className="border-t border-slate-100 pt-3">
+        <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+          {a.status === 'ASISTIO' && can('agenda:manage_all', 'agenda:manage_own') &&
+            <Button size="sm" onClick={() => setNext(true)}>Agendar siguiente cita</Button>}
           <Button size="sm" variant="ghost" loading={!!busy} onClick={() => setStatus(a.status === 'ASISTIO' ? 'NO_ASISTIO' : 'ASISTIO', 'Corrección')}>
             Corregir a “{a.status === 'ASISTIO' ? 'No asistió' : 'Asistió'}”
           </Button>
@@ -236,6 +254,41 @@ export function AppointmentModal({ appointment, onClose, onChanged }: { appointm
         </ul>
       </details>
     </Modal>
+  );
+}
+
+/** Anticipo: al confirmar se pide al paciente al menos el % configurado (50 % por defecto). */
+function DepositBox({ a, onDone }: { a: Appointment; onDone: () => void }) {
+  const d = a.anticipo!;
+  const [paying, setPaying] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const account = useQuery<{ balance: number }>({ queryKey: ['account', a.patient_id], queryFn: () => api(`/patients/${a.patient_id}/account`), enabled: paying });
+  const settings = useQuery<{ paymentInstructions: string }>({ queryKey: ['billing-settings'], queryFn: () => api('/billing/settings') });
+  if (d.paquete) return <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-600">Anticipo: no aplica, la sesión la cubre un paquete.</p>;
+  if (!(d.requerido > 0)) return null;
+  const missing = Math.max(0, d.requerido - d.pagado);
+  const label = `del ${fmtDateTime(a.start)} (${a.servicio})`;
+  const message = [
+    `Hola, ${a.paciente.split(' ')[0]}. Para confirmar tu cita ${label} con ${a.profesional}, te pedimos un anticipo de ${money(missing)} (${d.pct} % de la sesión).`,
+    settings.data?.paymentInstructions || '', 'Gracias.',
+  ].filter(Boolean).join('\n\n');
+  return (
+    <div className={`space-y-2 rounded-md p-3 ${missing > 0 ? 'bg-amber-50' : 'bg-emerald-50'}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-medium text-slate-800">Anticipo ({d.pct} %): {money(d.pagado)} de {money(d.requerido)}</p>
+        <Badge tone={missing > 0 ? 'amber' : 'green'}>{missing > 0 ? `Faltan ${money(missing)}` : 'Cubierto'}</Badge>
+      </div>
+      {missing > 0 && <>
+        <p className="text-xs text-slate-600">{a.status === 'PROGRAMADA' ? 'Al confirmar la cita, pide al paciente el anticipo; de preferencia por transferencia o tarjeta.' : 'La cita está confirmada pero el anticipo no está completo.'}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => setPaying(true)}>Registrar anticipo</Button>
+          <Button size="sm" variant="secondary" onClick={async () => { await navigator.clipboard.writeText(message); setCopied(true); }}>
+            {copied ? 'Mensaje copiado' : 'Copiar mensaje para el paciente'}</Button>
+        </div>
+      </>}
+      {paying && account.data && <PaymentModal patientId={a.patient_id} balance={account.data.balance}
+        deposit={{ appointmentId: a.id, amount: missing, label }} onClose={() => setPaying(false)} onDone={onDone} />}
+    </div>
   );
 }
 

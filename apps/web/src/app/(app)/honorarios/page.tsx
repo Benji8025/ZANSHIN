@@ -116,7 +116,8 @@ function RatesCard({ includeNoShows, onChange }: { includeNoShows: boolean; onCh
   return (
     <Card title="Porcentajes">
       {msg && <div className="mb-3"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
-      <div className="mb-3"><Checkbox label="Las inasistencias cobradas también cuentan para honorarios" checked={includeNoShows} onChange={toggle} /></div>
+      <div className="mb-3"><Checkbox label="Las inasistencias cobradas también cuentan para honorarios" checked={includeNoShows} onChange={toggle} />
+        <p className="mt-1 text-xs text-slate-500">Por política de la clínica se paga por paciente atendido: déjalo desactivado salvo acuerdo distinto.</p></div>
       {!q.data ? <Spinner /> : !q.data.professionals.length ? <Empty>No hay profesionales registrados.</Empty> : (
         <Table head={['Profesional', 'Porcentaje vigente', 'Próximo cambio', 'Historial', '']}>
           {q.data.professionals.map((p) => (

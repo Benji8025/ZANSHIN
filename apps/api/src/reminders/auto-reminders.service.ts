@@ -210,7 +210,13 @@ export class AutoRemindersService implements OnApplicationBootstrap, OnModuleDes
     return this.db.system(m, async (db) => {
       const r = await this.byToken(db, token);
       const open = ['PROGRAMADA', 'CONFIRMADA'].includes(r.appointment_status) && new Date(r.starts_at) > new Date();
+      // Al confirmar se pide el anticipo (por defecto 50 %), salvo que un paquete cubra la sesión.
+      const { rows: [d] } = open
+        ? await db.query(`SELECT required, paid, pct, instructions FROM appointment_deposit($1)`, [r.appointment_id])
+        : { rows: [] as Record<string, unknown>[] };
+      const missing = d ? Math.max(0, Number(d.required) - Number(d.paid)) : 0;
       return {
+        deposit: missing > 0 ? { pct: d.pct, amount: missing, total: Number(d.required), paid: Number(d.paid), instructions: d.instructions ?? null } : null,
         clinic: r.clinic_name, professional: r.professional_name, recipient: String(r.recipient_name ?? '').split(' ')[0], startsAt: r.starts_at, timezone: r.timezone,
         modality: r.modality, room: r.room_name, appointmentStatus: r.appointment_status, response: r.reminder_status,
         canConfirm: open && r.appointment_status === 'PROGRAMADA', canCancel: open,

@@ -94,10 +94,11 @@ Las pruebas crean y borran bases de datos temporales.
 | GET | `/patients/:id/account` (saldo, cargos con lo pagado, pagos, paquetes y asistencias sin cargo) | Recepción y Dirección |
 | POST | `/patients/:id/charges` (concepto libre o `appointmentId` de una asistencia sin precio) · `/charges/:id/discount` · `/charges/:id/cancel` | Recepción y Dirección |
 | POST | `/patients/:id/packages` · `/packages/:id/cancel` (solo sin sesiones usadas) | Recepción y Dirección |
-| POST | `/patients/:id/payments` (folio `REC-`) · `/payments/:id/void` · GET `/payments/:id/receipt.pdf` | Recepción y Dirección |
+| POST | `/patients/:id/payments` (folio `REC-`; `appointmentId` para un anticipo) · `/payments/:id/void` · GET `/payments/:id/receipt.pdf` | Recepción y Dirección |
 | GET/POST | `/cash/current`, `/cash/open`, `/cash/close` (corte con conteo) · GET `/cash/sessions`, `/cash/sessions/:id` | Recepción y Dirección |
 | GET | `/billing/pending` (pacientes con adeudo y asistencias sin cargo) | Recepción y Dirección |
-| GET/PUT | `/billing/settings` (cuota por inasistencia, %) | leen Recepción y Dirección; edita Dirección |
+| GET | `/billing/deposits-pending?days=7` (citas próximas con anticipo incompleto) | Recepción y Dirección |
+| GET/PUT | `/billing/settings` (cuota por inasistencia, % de anticipo y datos de pago) | leen Recepción y Dirección; edita Dirección |
 | GET | `/appointments/:id/video` (sala y JWT de moderador; ventana de 30 min antes a 60 min después) | solo el profesional de la cita |
 | POST | `/appointments/:id/video/guest-link` (enlace personal del paciente; generar otro invalida el anterior) | Recepción, Dirección o el profesional de la cita |
 | GET | `/public/video/:code` (estado de la sala y JWT de invitado; 15 min antes a 30 min después) | público, con el enlace |

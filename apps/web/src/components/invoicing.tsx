@@ -5,7 +5,7 @@ import { AlertTriangle, Archive, Ban, Check, Copy as CopyIcon, ExternalLink, Eye
 import { api, errorText } from '@/lib/api';
 import { useCan } from '@/lib/session';
 import { fmtDateTime } from '@/lib/labels';
-import { Alert, Badge, Button, Card, Empty, Field, Input, Modal, Select, Spinner, Table, Textarea, cx } from '@/components/ui';
+import { Alert, Badge, Button, Card, Empty, Field, Input, Modal, ReviewMark, Select, Spinner, Table, Textarea, cx } from '@/components/ui';
 import { PAYMENT_METHOD, money } from '@/components/billing';
 
 /** Catálogos del SAT que usa la clínica (iguales a los de la API). */
@@ -602,7 +602,8 @@ function GlobalInvoice({ portal, onDone }: { portal: boolean; onDone: (t: string
     } catch (e) { setMsg({ tone: 'red', text: errorText(e) }); } finally { setBusy(false); }
   }
   return (
-    <Card title="Factura global del mes">
+    <Card title={<span className="flex flex-wrap items-center gap-2">Factura global del mes
+      <ReviewMark note="Confirmar con el contador el plazo vigente para emitir la global y la periodicidad (mensual, bimestral, etc.)." /></span>}>
       <p className="mb-3 text-sm text-slate-600">Ampara a «público en general» los pagos del mes que nadie pidió facturar. Se emite al terminar el mes, dentro
         de las 24 horas siguientes (regla del SAT; confírmalo con el contador). Si después alguien pide factura de un pago que ya va en la global, se le factura
         y la global se sustituye sin ese pago.</p>
@@ -657,7 +658,8 @@ export function InvoicingSettings() {
           : d.mode === 'simulado' ? 'Modo de prueba: las facturas no se timbran ante el SAT. Para facturar de verdad hay que contratar el PAC y configurar el servidor.'
           : `PAC: ${d.mode}${d.sandbox ? ' (ambiente de pruebas)' : ''}. El certificado de sello digital (CSD) se carga en el portal del PAC.`}
       </Alert>
-      <Card title="Emisor">
+      <Card title={<span className="flex flex-wrap items-center gap-2">Emisor
+        <ReviewMark note="Confirmar régimen 601, clave SAT por omisión e IVA por omisión con el contador." /></span>}>
         {msg && <div className="mb-3"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Razón social" hint="Como en la constancia, sin «S.A. de C.V.» ni «S.C.»."><Input value={v.legalName} className="uppercase" onChange={(e) => set('legalName', e.target.value)} /></Field>
@@ -681,7 +683,8 @@ export function InvoicingSettings() {
         </div>
         <div className="mt-3 flex justify-end"><Button loading={busy} onClick={save}>Guardar</Button></div>
       </Card>
-      <Card title="Clave SAT e IVA por servicio">
+      <Card title={<span className="flex flex-wrap items-center gap-2">Clave SAT e IVA por servicio
+        <ReviewMark note="Qué servicios van exentos de IVA (si aplica la exención de servicios médicos a psicología y psiquiatría prestados por una persona moral) y qué clave c_ClaveProdServ lleva cada uno." /></span>}>
         <p className="mb-3 text-sm text-slate-600">Vacío = se usa lo de la clínica. El tratamiento de IVA de cada servicio lo define el contador.</p>
         {!services.data?.length ? <Empty>Sin servicios.</Empty> : (
           <Table head={['Servicio', 'Clave SAT', 'IVA']}>

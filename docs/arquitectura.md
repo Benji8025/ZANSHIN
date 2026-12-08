@@ -17,10 +17,13 @@ Documento vivo. Cada decisión lleva fecha y motivo.
 | D9 | Alcance | Se agregan **cobros, facturación CFDI 4.0 y videollamada** (5–6 llamadas simultáneas). |
 | D10 | Facturación | Factura **solo la clínica**, con **un RFC de persona moral** (aún en trámite). El módulo CFDI se configura con un emisor único; el RFC y el certificado (CSD) se cargan cuando existan. |
 | D11 | Acceso tras alta o baja | Cuando un paciente es **dado de alta o de baja**, su expediente queda en **solo lectura** para los profesionales que lo atendían. Un **alta global** cierra todas las asignaciones; si el paciente regresa, una nueva asignación devuelve el acceso de edición. |
-| D12 | Honorarios | Cada sesión tiene un **monto fijo** (precio del servicio) y cada profesional recibe **un porcentaje que define Dirección**, con fecha de inicio (ver §14). |
+| D12 | Honorarios | Se paga al profesional **por paciente atendido**: cada sesión tiene un **monto fijo** (precio del servicio) y el profesional recibe **un porcentaje que define Dirección**, con fecha de inicio. Las inasistencias no cuentan (ver §14). |
 | D13 | Emisión de facturas | El sistema **compila los datos** y **Recepción emite el CFDI directamente en el portal del SAT**; después registra en el sistema el XML que entrega el SAT. El PAC queda como opción futura. |
 | D14 | Figura fiscal | La clínica será **persona moral con fines de lucro**, régimen **601 General de Ley** (IVA 16 % por omisión; el contador indica qué servicios van exentos). El plazo de la factura global es el que fija el SAT. Un pago que ya va en la global **sí** se puede facturar después a nombre del paciente. |
-| D15 | Inasistencias | **Se cobran**: la sesión más **50 % de multa** (cargo del 150 % del precio). *Interpretación por confirmar con Dirección.* |
+| D15 | Inasistencias | **Se cobran**: la sesión más **50 % de multa** (cargo del 150 % del precio). Confirmado por Dirección. |
+| D16 | Flujo de la cita y anticipo | Al terminar la sesión, **el profesional agenda la siguiente cita** («Agendar siguiente cita»). **Recepción cobra**, de preferencia con **tarjeta o transferencia**. **Al confirmar la cita se pide al paciente al menos el 50 %** como anticipo (ver §9). |
+
+> ⚠️ **Por revisar con el contador:** los puntos marcados así en este documento y en la aplicación (marca violeta «Por revisar con el contador») siguen abiertos. La lista está en [pendientes.md](pendientes.md).
 
 ## 2. Stack
 
@@ -111,7 +114,7 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
 - **Decisión (D13): se emite en el portal gratuito del SAT** («Servicio de factura electrónica»), así que no hay costo por folio. El sistema prepara cada factura y guarda el XML que entrega el SAT.
 - Si más adelante el volumen lo justifica, se puede pasar a un **PAC** con API (Facturama ya está integrado; se paga por folio) sin cambiar datos.
 - **Emisor único: la clínica, persona moral (D10).** Hace falta su RFC, su régimen fiscal y su Certificado de Sello Digital (CSD) del SAT.
-- **Pendiente con su contador:** el tratamiento de IVA de los servicios de psicología y psiquiatría prestados por una persona moral, y las claves de producto/servicio del SAT.
+- ⚠️ **Pendiente con su contador:** el tratamiento de IVA de los servicios de psicología y psiquiatría prestados por una persona moral, y las claves de producto/servicio del SAT.
 
 ### Costo mensual estimado
 | Concepto | Costo |
@@ -261,7 +264,16 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
   - Una sola caja abierta por clínica, con fondo inicial. El efectivo solo se recibe con caja abierta; transferencias y tarjetas no la requieren.
   - El **corte** muestra lo cobrado en el turno por forma de pago y el efectivo esperado (fondo más efectivo). Se captura lo contado y, si hay diferencia, una explicación obligatoria.
   - Una caja cerrada ya no cambia.
-- La bitácora registra cargos, descuentos, cancelaciones, paquetes, pagos, anulaciones, recibos impresos, aperturas y cortes, sin datos clínicos.
+- **Anticipo al confirmar (D16):**
+  - Al confirmar una cita se pide al paciente **al menos el 50 %** del precio del servicio. Dirección cambia el porcentaje (0 = no se pide) y escribe los **datos para pagar** (CLABE, liga de pago) en Configuración → Servicios → Cobros.
+  - No se pide si un **paquete vigente** cubre la sesión ni si el servicio no tiene precio.
+  - En la agenda, Recepción ve en la cita «Anticipo (50 %): $pagado de $requerido» con **Registrar anticipo** (abre el pago ya ligado a la cita, con el monto faltante) y **Copiar mensaje para el paciente** (incluye los datos de pago). Los clínicos no ven montos: la función `appointment_deposit` solo responde a Recepción y Dirección.
+  - El pago del anticipo es un pago normal con folio `REC-` ligado a la cita (`payments.appointment_id`); queda como saldo a favor y se aplica solo al cargo de la sesión cuando el paciente asiste.
+  - Caja muestra **«Citas sin anticipo (7 días)»**.
+  - La página pública del recordatorio, al confirmar, muestra el anticipo pendiente y los datos de pago.
+  - Si el paciente cancela o no asiste, el anticipo queda como saldo a favor; qué hacer con él (reembolso, aplicarlo a la multa, conservarlo) lo decide Recepción con la regla de la clínica: el sistema no lo reembolsa solo.
+- **Formas de pago:** el formulario propone **transferencia** primero y lista tarjeta antes que efectivo, por preferencia de la clínica.
+- La bitácora registra cargos, descuentos, cancelaciones, paquetes, pagos (y a qué cita se ligó un anticipo), anulaciones, recibos impresos, aperturas y cortes, sin datos clínicos.
 - Honorarios de los profesionales: ver §14.
 
 ## 10. Videollamada (Fase 5b)
@@ -331,7 +343,7 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
 - **Validaciones del receptor:** formato del RFC; régimen de persona física o moral según el RFC; uso del CFDI compatible con el régimen (D01 solo personas físicas, G03 empresas y algunos regímenes, S01 siempre); el RFC genérico no se acepta.
 - **IVA:** los precios se capturan con IVA incluido; la base y el impuesto se separan sin perder centavos. Cada servicio puede ser «IVA 16 %» o «Exento». **El tratamiento correcto lo define el contador** (la exención del art. 15 fr. XIV de la LIVA depende de quién presta el servicio y de la forma jurídica de la clínica).
 - **Factura global:** **Recepción o Dirección** la preparan al terminar el mes, a «PUBLICO EN GENERAL» (XAXX010101000, régimen 616, uso S01, C.P. de la clínica, periodicidad 04 mensual). Lleva un concepto por recibo (01010101, ACT, «Venta», con el folio del recibo como número de identificación) y la forma de pago del mayor importe. Una vigente por mes.
-  - **Plazo:** el SAT pide emitirla dentro de las 24 horas siguientes al cierre del periodo (regla 2.7.1.21 de la RMF; **confirmarlo con el contador**, las reglas cambian cada año). El sistema calcula el límite (día 1 del mes siguiente, 23:59 hora de la clínica) y en Caja → Facturas muestra un aviso con la fecha; si ya venció, el aviso es rojo.
+  - **Plazo:** el SAT pide emitirla dentro de las 24 horas siguientes al cierre del periodo (regla 2.7.1.21 de la RMF; ⚠️ **confirmarlo con el contador**, las reglas cambian cada año). El sistema calcula el límite (día 1 del mes siguiente, 23:59 hora de la clínica) y en Caja → Facturas muestra un aviso con la fecha; si ya venció, el aviso es rojo.
   - **Si después alguien pide factura de un pago incluido:** se le factura y la global se **sustituye**: «Sustituir global» prepara otra del mismo mes sin esos pagos, relacionada con la 04; ya emitida, la anterior se cancela con motivo 01. Si la global se quedara sin pagos, se cancela con motivo 02.
 - **Corregir datos:** «Corregir» prepara una nueva con los mismos conceptos y la relación 04 (sustitución). Mientras la sustituta no esté emitida, la anterior sigue vigente con sus pagos; ya registrada la sustituta, la anterior aparece con «Cancélala en el SAT (motivo 01)» y no se puede cancelar antes. Si se descarta la sustituta, la anterior queda como estaba. (En modo PAC todo ocurre en un paso y, si la cancelación falla, aparece «Reintentar cancelación».)
 - **Cancelar:** motivo 02 (errores sin relación) o 03 (no se llevó a cabo). Si el SAT exige la aceptación del receptor, queda «Cancelación pendiente» y se consulta después. Al cancelarse, sus pagos quedan libres; un pago facturado no se anula sin cancelar antes su factura (la base lo impide).
@@ -344,7 +356,7 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
   - El timbrado ocurre dentro de la transacción: si fallara la base justo después de timbrar, el CFDI existiría en el PAC sin registro aquí y habría que revisarlo en su portal.
 - **Representación impresa:** si se subió el PDF del SAT, ese; si no, el sistema genera uno con el QR de verificación del SAT, folio fiscal, fecha de certificación e importe con letra.
 - **Emisor (D14):** persona moral, régimen 601 General de Ley; IVA 16 % por omisión.
-- **Por confirmar con el contador:** claves de producto SAT de cada servicio; qué servicios van exentos (art. 15 fr. XIV LIVA aplica a servicios profesionales de medicina prestados por personas físicas o sociedades civiles de profesionistas; en una S.A. o S. de R.L. normalmente causan IVA); periodicidad de la global (el sistema usa mensual); el plazo vigente de la global.
+- ⚠️ **Por confirmar con el contador:** claves de producto SAT de cada servicio; qué servicios van exentos (art. 15 fr. XIV LIVA aplica a servicios profesionales de medicina prestados por personas físicas o sociedades civiles de profesionistas; en una S.A. o S. de R.L. normalmente causan IVA); periodicidad de la global (el sistema usa mensual); el plazo vigente de la global.
 
 ## 13. Tableros (Fase 5e)
 
@@ -367,10 +379,10 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
 
 ## 14. Honorarios (D12)
 
-- **Regla:** cada profesional recibe el **porcentaje que define Dirección** sobre el **monto fijo de cada sesión** que atendió.
+- **Regla:** se paga **por paciente atendido**. Cada profesional recibe el **porcentaje que define Dirección** sobre el **monto fijo de cada sesión** que atendió (cita marcada «Asistió»).
   - Base de una sesión = precio del servicio menos descuentos.
   - Una sesión cubierta por **paquete** vale el precio del paquete ÷ su número de sesiones (su cargo vale $0 porque el paquete se cobró al venderse).
-  - **Inasistencias cobradas:** cuentan por omisión (el profesional reservó el espacio); Dirección puede quitarlas con una casilla. La multa forma parte de la base si cuentan.
+  - **Inasistencias:** **no cuentan** (D12). Hay una casilla para incluirlas si algún día se acuerda otra cosa; entonces la multa formaría parte de la base.
   - Se calcula sobre lo **atendido** (devengado), aunque aún no se cobre. La columna «cobrado» es informativa; si la clínica prefiere pagar solo lo cobrado, se cambia la regla.
 - **Porcentajes con vigencia:** cada cambio tiene fecha de inicio y no altera meses anteriores; con la misma fecha, se corrige. Un profesional sin porcentaje aparece con «sin %» y su honorario no se calcula.
 - **Quién ve qué:**

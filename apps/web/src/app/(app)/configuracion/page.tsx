@@ -301,24 +301,37 @@ function PriceCell({ id, price, onSaved, onError }: { id: string; price: string 
 }
 
 function BillingSettings() {
-  const q = useQuery<{ noShowFeePct: number }>({ queryKey: ['billing-settings'], queryFn: () => api('/billing/settings') });
-  const [pct, setPct] = useState<string | null>(null);
+  const q = useQuery<{ noShowFeePct: number; depositPct: number; paymentInstructions: string }>({ queryKey: ['billing-settings'], queryFn: () => api('/billing/settings') });
+  const [draft, setDraft] = useState<{ pct: string; deposit: string; instructions: string } | null>(null);
   const [msg, setMsg] = useState<{ tone: 'red' | 'green'; text: string } | null>(null);
   if (!q.data) return null;
-  const value = pct ?? String(q.data.noShowFeePct);
+  const d = draft ?? { pct: String(q.data.noShowFeePct), deposit: String(q.data.depositPct), instructions: q.data.paymentInstructions };
+  const set = (k: Partial<typeof d>) => setDraft({ ...d, ...k });
+  const value = d.pct;
   return (
     <Card title="Cobros">
-      <form className="flex flex-wrap items-end gap-3" onSubmit={async (e) => {
+      <form className="space-y-4" onSubmit={async (e) => {
         e.preventDefault(); setMsg(null);
-        try { await api('/billing/settings', { method: 'PUT', body: { noShowFeePct: Number(value) } }); await q.refetch(); setPct(null);
-          setMsg({ tone: 'green', text: 'Guardado. Aplica a las inasistencias que se marquen de ahora en adelante.' }); }
-        catch (err) { setMsg({ tone: 'red', text: errorText(err) }); } }}>
-        <Field label="Cargo por inasistencia (% del precio del servicio)"
-          hint="0 = no se cobra. 100 = la sesión completa. 150 = la sesión más 50 % de multa. Se carga al marcar la cita como «No asistió».">
-          <Input type="number" min={0} max={200} step={5} className="w-32" value={value} onChange={(e) => setPct(e.target.value)} />
+        try {
+          await api('/billing/settings', { method: 'PUT', body: { noShowFeePct: Number(d.pct), depositPct: Number(d.deposit), paymentInstructions: d.instructions } });
+          await q.refetch(); setDraft(null);
+          setMsg({ tone: 'green', text: 'Guardado. Aplica a las citas e inasistencias de ahora en adelante.' });
+        } catch (err) { setMsg({ tone: 'red', text: errorText(err) }); } }}>
+        <div className="flex flex-wrap items-end gap-3">
+          <Field label="Cargo por inasistencia (% del precio del servicio)"
+            hint="0 = no se cobra. 100 = la sesión completa. 150 = la sesión más 50 % de multa. Se carga al marcar la cita como «No asistió».">
+            <Input type="number" min={0} max={200} step={5} className="w-32" value={value} onChange={(e) => set({ pct: e.target.value })} />
+          </Field>
+          {Number(value) > 0 && <p className="pb-2 text-sm text-slate-600">Ejemplo: una sesión de $1,000 sin asistir genera un cargo de
+            {' '}{money(Math.round(1000 * Number(value)) / 100)}{Number(value) > 100 ? ` (sesión + ${Number(value) - 100} % de multa)` : ''}.</p>}
+        </div>
+        <Field label="Anticipo al confirmar (% del precio del servicio)"
+          hint="Se pide al paciente al confirmar su cita. 0 = no se pide. No aplica si un paquete cubre la sesión.">
+          <Input type="number" min={0} max={100} step={5} className="w-32" value={d.deposit} onChange={(e) => set({ deposit: e.target.value })} />
         </Field>
-        {Number(value) > 0 && <p className="pb-2 text-sm text-slate-600">Ejemplo: una sesión de $1,000 sin asistir genera un cargo de
-          {' '}{money(Math.round(1000 * Number(value)) / 100)}{Number(value) > 100 ? ` (sesión + ${Number(value) - 100} % de multa)` : ''}.</p>}
+        <Field label="Datos para pagar el anticipo" hint="Aparecen en la página de confirmación del paciente y en el mensaje que copia Recepción. Por ejemplo: banco, CLABE y titular, o liga de pago con tarjeta.">
+          <Textarea value={d.instructions} maxLength={1000} rows={3} onChange={(e) => set({ instructions: e.target.value })} />
+        </Field>
         <Button>Guardar</Button>
       </form>
       {msg && <div className="mt-3"><Alert tone={msg.tone}>{msg.text}</Alert></div>}

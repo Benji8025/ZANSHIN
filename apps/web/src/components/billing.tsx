@@ -8,8 +8,9 @@ import { useServiceTypes } from '@/lib/queries';
 import { DISCIPLINE, fmtDateTime, fmtDay } from '@/lib/labels';
 import { Alert, Badge, Button, Card, Empty, Field, Input, Modal, Select, Spinner, Table, Textarea, cx } from '@/components/ui';
 
+/** En este orden aparecen al cobrar: la clínica prefiere transferencia o tarjeta sobre efectivo. */
 export const PAYMENT_METHOD: Record<string, string> = {
-  EFECTIVO: 'Efectivo', TRANSFERENCIA: 'Transferencia', TARJETA_DEBITO: 'Tarjeta de débito', TARJETA_CREDITO: 'Tarjeta de crédito', OTRO: 'Otro',
+  TRANSFERENCIA: 'Transferencia', TARJETA_DEBITO: 'Tarjeta de débito', TARJETA_CREDITO: 'Tarjeta de crédito', EFECTIVO: 'Efectivo', OTRO: 'Otro',
 };
 export const CHARGE_KIND: Record<string, string> = { SESION: 'Sesión', INASISTENCIA: 'Inasistencia', PAQUETE: 'Paquete', OTRO: 'Otro' };
 export const money = (v: number) => v.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
@@ -197,20 +198,26 @@ function MoneyInput({ value, onChange, autoFocus }: { value: string; onChange: (
   );
 }
 
-export function PaymentModal({ patientId, balance, onClose, onDone }: { patientId: string; balance: number; onClose: () => void; onDone: () => void }) {
+export interface DepositFor { appointmentId: string; amount: number; label: string }
+
+export function PaymentModal({ patientId, balance, deposit, onClose, onDone }: {
+  patientId: string; balance: number; deposit?: DepositFor; onClose: () => void; onDone: () => void;
+}) {
   const cash = useQuery<{ open: { id: string } | null }>({ queryKey: ['cash-current'], queryFn: () => api('/cash/current') });
-  const [f, setF] = useState({ amount: balance > 0 ? String(balance) : '', method: 'TRANSFERENCIA', reference: '', payerName: '', notes: '' });
+  const [f, setF] = useState({ amount: deposit ? String(deposit.amount) : balance > 0 ? String(balance) : '', method: 'TRANSFERENCIA', reference: '', payerName: '',
+    notes: deposit ? `Anticipo: ${deposit.label}`.slice(0, 500) : '' });
   const [print, setPrint] = useState(true);
   const { error, busy, submit } = useSubmit(onDone, onClose);
   const needsCash = f.method === 'EFECTIVO' && cash.data && !cash.data.open;
   const amount = Number(f.amount);
-  const save = () => submit(() => api<{ id: string }>(`/patients/${patientId}/payments`, { method: 'POST', body: { ...f, amount } }),
+  const save = () => submit(() => api<{ id: string }>(`/patients/${patientId}/payments`, { method: 'POST', body: { ...f, amount, ...(deposit ? { appointmentId: deposit.appointmentId } : {}) } }),
     (r) => { if (print) openReceipt(r.id); });
   return (
-    <Modal open onClose={onClose} title="Registrar pago"
+    <Modal open onClose={onClose} title={deposit ? 'Registrar anticipo' : 'Registrar pago'}
       footer={<><Button variant="secondary" onClick={onClose}>Cancelar</Button>
         <Button loading={busy} disabled={!(amount > 0) || !!needsCash} onClick={save}>Registrar {amount > 0 ? money(amount) : ''}</Button></>}>
       {error && <Alert>{error}</Alert>}
+      {deposit && <p className="text-sm text-slate-600">Anticipo de la cita {deposit.label}. Queda como saldo a favor y se aplica al cargo de la sesión.</p>}
       <p className="text-sm text-slate-600">Saldo actual: <BalanceBadge balance={balance} /></p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Importe"><MoneyInput value={f.amount} autoFocus onChange={(v) => setF({ ...f, amount: v })} /></Field>
@@ -227,7 +234,7 @@ export function PaymentModal({ patientId, balance, onClose, onDone }: { patientI
         </Field>)}
       <Field label="Pagó" hint="Si no es el paciente (madre, padre, tutor, empresa)."><Input value={f.payerName} maxLength={200} onChange={(e) => setF({ ...f, payerName: e.target.value })} /></Field>
       <Field label="Notas"><Input value={f.notes} maxLength={500} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
-      {amount > balance && balance >= 0 && amount > 0 && <p className="text-sm text-sky-800">Quedarán {money(amount - Math.max(balance, 0))} como saldo a favor para las siguientes sesiones.</p>}
+      {!deposit && amount > balance && balance >= 0 && amount > 0 && <p className="text-sm text-sky-800">Quedarán {money(amount - Math.max(balance, 0))} como saldo a favor para las siguientes sesiones.</p>}
       <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={print} onChange={(e) => setPrint(e.target.checked)} />Abrir el recibo al terminar</label>
     </Modal>
   );

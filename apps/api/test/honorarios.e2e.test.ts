@@ -78,6 +78,13 @@ describe('reporte del mes', () => {
     await appointment(id.beto, beto, id.psq, 13, 'ASISTIO');
     await rec.req('POST', `/patients/${id.p}/payments`, { amount: 1000, method: 'TRANSFERENCIA' });
 
+    // Por defecto se paga por paciente atendido: la inasistencia no cuenta.
+    const r0 = await t.director.req('GET', `/fees/report?month=${month}&userId=${id.ana}`);
+    expect(r0.body.includeNoShows).toBe(false);
+    expect(r0.body.summary).toEqual([expect.objectContaining({ professionalId: id.ana, noShows: 0, base: 2600, fee: 1040 })]);
+
+    // Si Dirección decide incluir las inasistencias cobradas:
+    expect((await t.director.req('PUT', '/fees/settings', { includeNoShows: true })).status).toBe(200);
     const r = await t.director.req('GET', `/fees/report?month=${month}`);
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     const sa = r.body.summary.find((s: any) => s.professionalId === id.ana);
@@ -89,11 +96,7 @@ describe('reporte del mes', () => {
     expect(r.body.lines.find((l: any) => l.professionalId === id.beto)).toMatchObject({ pct: null, fee: null });
     expect(r.body.lines.reduce((s: number, l: any) => s + l.collected, 0)).toBeGreaterThan(0);
 
-    // Sin inasistencias
     expect((await t.director.req('PUT', '/fees/settings', { includeNoShows: false })).status).toBe(200);
-    const r2 = await t.director.req('GET', `/fees/report?month=${month}&userId=${id.ana}`);
-    expect(r2.body.summary).toEqual([expect.objectContaining({ professionalId: id.ana, noShows: 0, base: 2600, fee: 1040 })]);
-    await t.director.req('PUT', '/fees/settings', { includeNoShows: true });
   });
 
   it('cada profesional ve solo lo suyo; Recepción no ve honorarios', async () => {
@@ -123,7 +126,7 @@ describe('reporte del mes', () => {
     expect(r.headers['content-type']).toMatch(/text\/csv/);
     const lines = r.body.replace(/^﻿/, '').trim().split('\r\n');
     expect(lines[0]).toBe('Profesional,Fecha,Tipo,Paciente,Concepto,Base,Porcentaje,Honorario,Cobrado,Por paquete');
-    expect(lines).toHaveLength(6);
+    expect(lines).toHaveLength(5);   // encabezado + 3 sesiones de Ana + 1 de Beto (la inasistencia no cuenta)
     expect(lines.some((l: string) => l.includes('sin definir'))).toBe(true);
     expect((await ana.raw('GET', `/fees/report.csv?month=${month}`)).statusCode).toBe(200);
   });

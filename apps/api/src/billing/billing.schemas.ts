@@ -40,6 +40,8 @@ export const paymentSchema = z.object({
   reference: optText(120),
   payerName: optText(200),
   notes: optText(500),
+  /** Anticipo de una cita (se pide al confirmar). */
+  appointmentId: z.uuid().optional(),
 });
 
 export const openCashSchema = z.object({ openingAmount: money });
@@ -47,4 +49,8 @@ export const closeCashSchema = z.object({ countedAmount: money, notes: optText(1
 
 export const rangeSchema = z.object({ from: isoDate.optional(), to: isoDate.optional() });
 
-export const settingsSchema = z.object({ noShowFeePct: z.coerce.number().int().min(0).max(200) });
+export const settingsSchema = z.object({
+  noShowFeePct: z.coerce.number().int().min(0).max(200),
+  depositPct: z.coerce.number().int().min(0).max(100).optional(),
+  paymentInstructions: z.string().trim().max(1000).optional(),
+});
