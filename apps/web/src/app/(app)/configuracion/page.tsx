@@ -5,10 +5,10 @@ import { Plus, Trash2 } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { useCan, useMe } from '@/lib/session';
 import { useProfessionals, useRooms, useServiceTypes, professionalName } from '@/lib/queries';
-import { BLOCK_KIND, DISCIPLINE, WEEKDAYS, fmtDateTime, toLocalInput } from '@/lib/labels';
+import { BLOCK_KIND, CONSENT_KIND, DISCIPLINE, LETTER_KIND, WEEKDAYS, fmtDateTime, toLocalInput } from '@/lib/labels';
 import { Alert, Badge, Button, Card, Checkbox, Empty, Field, Input, PageHeader, Select, Spinner, Table, Textarea, cx } from '@/components/ui';
 
-type Tab = 'horarios' | 'clinica' | 'consultorios' | 'servicios' | 'mensajes';
+type Tab = 'horarios' | 'clinica' | 'consultorios' | 'servicios' | 'mensajes' | 'cartas' | 'consentimientos';
 
 export default function SettingsPage() {
   const can = useCan();
@@ -18,6 +18,8 @@ export default function SettingsPage() {
     { id: 'consultorios', label: 'Consultorios', show: can('catalogs:manage') },
     { id: 'servicios', label: 'Servicios', show: can('catalogs:manage') },
     { id: 'mensajes', label: 'Mensajes', show: can('templates:manage') },
+    { id: 'cartas', label: 'Plantillas de cartas', show: can('templates:manage') },
+    { id: 'consentimientos', label: 'Consentimientos', show: can('templates:manage') },
   ];
   const visible = tabs.filter((t) => t.show);
   const [tab, setTab] = useState<Tab>(visible[0]?.id ?? 'horarios');
@@ -37,6 +39,8 @@ export default function SettingsPage() {
       {tab === 'consultorios' && <Rooms />}
       {tab === 'servicios' && <Services />}
       {tab === 'mensajes' && <Templates />}
+      {tab === 'cartas' && <LetterTemplates />}
+      {tab === 'consentimientos' && <ConsentTemplates />}
     </>
   );
 }
@@ -308,3 +312,79 @@ function TemplateEditor({ template, onSaved }: { template: { id: string; channel
   );
 }
 
+
+// --- Fase 4: plantillas de cartas y textos de consentimiento -------------------
+function LetterTemplates() {
+  const qc = useQueryClient();
+  const q = useQuery<{ kind: string; title: string; body: string; updated_at: string }[]>({ queryKey: ['letter-templates'], queryFn: () => api('/letter-templates') });
+  return (
+    <div className="space-y-4">
+      <Alert tone="blue">
+        Variables: {'{{paciente}} {{clinica}} {{profesional}} {{tipo_atencion}} {{fecha_inicio}} {{sesiones}} {{ultima_sesion}} {{fecha_alta}} {{fecha}} {{destinatario}}'}.
+        Se llenan con datos administrativos (citas y equipo tratante). El profesional revisa el texto antes de firmar; no pongas diagnósticos en la plantilla.
+      </Alert>
+      {q.isLoading ? <Spinner /> : q.data?.map((t) => <LetterTemplateEditor key={t.kind} t={t} onSaved={() => qc.invalidateQueries({ queryKey: ['letter-templates'] })} />)}
+    </div>
+  );
+}
+
+function LetterTemplateEditor({ t, onSaved }: { t: { kind: string; title: string; body: string }; onSaved: () => void }) {
+  const [title, setTitle] = useState(t.title);
+  const [body, setBody] = useState(t.body);
+  const [msg, setMsg] = useState<{ tone: 'red' | 'green'; text: string } | null>(null);
+  return (
+    <Card title={LETTER_KIND[t.kind] ?? t.kind}>
+      {msg && <div className="mb-3"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
+      <Field label="Título"><Input value={title} maxLength={160} onChange={(e) => setTitle(e.target.value)} /></Field>
+      <Textarea className="mt-2" rows={7} value={body} maxLength={8000} onChange={(e) => setBody(e.target.value)} />
+      <div className="mt-2 flex justify-end">
+        <Button size="sm" disabled={title === t.title && body === t.body} onClick={async () => {
+          try { await api(`/letter-templates/${t.kind}`, { method: 'PUT', body: { title, body } }); setMsg({ tone: 'green', text: 'Guardado. Aplica a las cartas que se soliciten de aquí en adelante.' }); onSaved(); }
+          catch (e) { setMsg({ tone: 'red', text: errorText(e) }); }
+        }}>Guardar</Button>
+      </div>
+    </Card>
+  );
+}
+
+interface ConsentTemplate { id: string; kind: string; version: number; title: string; body: string; active: boolean; created_at: string; creada_por: string | null; firmas: number }
+
+function ConsentTemplates() {
+  const qc = useQueryClient();
+  const q = useQuery<ConsentTemplate[]>({ queryKey: ['consent-templates', 'todas'], queryFn: () => api('/consent-templates', { query: { todas: 1 } }) });
+  return (
+    <div className="space-y-4">
+      <Alert tone="blue">
+        Variables: {'{{firmante}} {{en_calidad}} {{paciente}} {{clinica}} {{razon_social}} {{domicilio}}'}. Un texto que ya se firmó nunca cambia:
+        al guardar se crea una versión nueva y la anterior queda archivada junto con lo que se firmó con ella. Haz que lo revise tu asesor legal.
+      </Alert>
+      {q.isLoading ? <Spinner /> : Object.keys(CONSENT_KIND).map((k) => {
+        const versions = (q.data ?? []).filter((t) => t.kind === k);
+        const active = versions.find((t) => t.active);
+        return active && <ConsentTemplateEditor key={`${k}-${active.version}`} t={active} older={versions.filter((v) => !v.active)}
+          onSaved={() => qc.invalidateQueries({ queryKey: ['consent-templates'] })} />;
+      })}
+    </div>
+  );
+}
+
+function ConsentTemplateEditor({ t, older, onSaved }: { t: ConsentTemplate; older: ConsentTemplate[]; onSaved: () => void }) {
+  const [title, setTitle] = useState(t.title);
+  const [body, setBody] = useState(t.body);
+  const [msg, setMsg] = useState<{ tone: 'red' | 'green'; text: string } | null>(null);
+  return (
+    <Card title={<span>{CONSENT_KIND[t.kind]} <span className="text-xs font-normal text-slate-500">versión {t.version} · firmada {t.firmas} {t.firmas === 1 ? 'vez' : 'veces'}</span></span>}>
+      {msg && <div className="mb-3"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
+      <Field label="Título"><Input value={title} maxLength={160} onChange={(e) => setTitle(e.target.value)} /></Field>
+      <Textarea className="mt-2" rows={10} value={body} maxLength={20000} onChange={(e) => setBody(e.target.value)} />
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <span className="text-xs text-slate-500">{older.length > 0 && `Versiones anteriores: ${older.map((o) => `v${o.version} (${o.firmas} firmas)`).join(', ')}`}</span>
+        <Button size="sm" disabled={title === t.title && body === t.body} onClick={async () => {
+          try { const r = await api<{ version: number }>(`/consent-templates/${t.kind}`, { method: 'POST', body: { title, body } });
+            setMsg({ tone: 'green', text: `Se creó la versión ${r.version}.` }); onSaved(); }
+          catch (e) { setMsg({ tone: 'red', text: errorText(e) }); }
+        }}>Guardar como versión {t.version + 1}</Button>
+      </div>
+    </Card>
+  );
+}

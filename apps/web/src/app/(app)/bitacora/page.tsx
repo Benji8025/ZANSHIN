@@ -21,10 +21,13 @@ const ENTITY: Record<string, string> = {
   clinical_notes: 'Nota de sesión', note_addenda: 'Adenda', note_share: 'Compartición de notas', note_shares: 'Compartición de notas',
   prescription: 'Receta', prescriptions: 'Receta', patient_medications: 'Medicamento', medical_study: 'Estudio', medical_studies: 'Estudio',
   study_file: 'Archivo de estudio', study_files: 'Archivo de estudio', clinic: 'Datos de la clínica', clinics: 'Datos de la clínica',
+  psychometric_results: 'Prueba psicométrica', psychometric_files: 'Archivo de prueba', psychometric_file: 'Archivo de prueba',
+  evaluation_report: 'Informe de evaluación', evaluation_reports: 'Informe de evaluación', letter: 'Carta', letters: 'Carta',
+  letter_templates: 'Plantilla de carta', consent: 'Consentimiento', consents: 'Consentimiento', consent_templates: 'Texto de consentimiento',
 };
 const BASIS: Record<string, string> = {
   DIRECCION: 'Dirección', RECEPCION: 'Recepción', EQUIPO_TRATANTE: 'Equipo tratante', EQUIPO_TRATANTE_ANTERIOR: 'Equipo tratante anterior',
-  AUTOR: 'Autor de la nota',
+  AUTOR: 'Autor del documento', SOLICITANTE: 'Quien solicitó la carta',
 };
 /** «CONCESION:<id>» → texto legible; el id completo queda en el título para rastrearlo. */
 const basisLabel = (b: string) => (b.startsWith('CONCESION:') ? 'Notas compartidas (aprobado)' : BASIS[b] ?? b);

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { NOTE_KINDS } from '@clinica/permissions';
 
 const longText = z.string().trim().max(10_000);
 
@@ -36,14 +37,15 @@ export const updateDiagnosisSchema = z.object({
   description: z.string().trim().min(3).max(300).optional(),
 }).refine((v) => Object.keys(v).length > 0, { message: 'Nada que cambiar' });
 
-/** Plantilla de nota de sesión. Detallada y privada: la ven su autor y Dirección. */
-export const NOTE_FIELDS = ['temas', 'observaciones', 'intervencion', 'plan', 'riesgo'] as const;
-export const noteContentSchema = z.object(
-  Object.fromEntries(NOTE_FIELDS.map((f) => [f, longText.default('')])) as Record<(typeof NOTE_FIELDS)[number], z.ZodDefault<typeof longText>>,
-).strict();
-export type NoteContent = z.infer<typeof noteContentSchema>;
+export { NOTE_KINDS };
 
-export const NOTE_KINDS = ['PRIMERA_VEZ', 'SEGUIMIENTO', 'INTERCONSULTA', 'CRISIS', 'CIERRE', 'OTRA'] as const;
+/**
+ * Contenido de una nota: campos de texto de la plantilla de su tipo (sesión o entrevista inicial).
+ * Las claves se validan contra la plantilla en el servicio, porque dependen del tipo.
+ */
+export const noteContentSchema = z.record(z.string().regex(/^[a-z_]{2,40}$/), longText);
+export type NoteContent = Record<string, string>;
+
 export const createNoteSchema = z.object({
   sessionDate: z.iso.date(),
   kind: z.enum(NOTE_KINDS).default('SEGUIMIENTO'),

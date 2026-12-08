@@ -57,7 +57,8 @@ export const PERMISSIONS = {
   'share:approve': [D],
 
   // Evaluaciones y estudios (visibles para todo el equipo tratante)
-  'psychometrics:write': [D, P, M],
+  'psychometrics:read': [D, P, M],
+  'psychometrics:write': [P, M],              // las aplica un clínico del equipo actual; también redacta informes
   // Solicitar estudios y recetar es de psiquiatría (la base además exige ser del equipo tratante).
   'medical_studies:order': [M],
   'medical_studies:read': [D, P, M],
@@ -70,12 +71,14 @@ export const PERMISSIONS = {
   'prescriptions:cancel': [D, M],             // quien la emitió o Dirección
   'medications:manage': [M],
 
-  // Cartas: el profesional aprueba, Recepción imprime/envía
+  // Cartas (D3): cualquiera la solicita, solo el profesional firmante la aprueba, Recepción imprime/envía
   'letters:draft': [D, R, P, M],
-  'letters:approve': [D, P, M],
+  'letters:approve': [P, M],
   'letters:deliver': [D, R],
 
-  // Consentimientos y documentos legales
+  // Consentimientos: los recaba Recepción o el equipo tratante; los revoca Recepción o Dirección
+  'consents:read': [D, R, P, M],
+  'consents:collect': [D, R, P, M],
   'consents:manage': [D, R],
 
   // Cobros y facturación
@@ -98,3 +101,5 @@ export function permissionsFor(roles: readonly string[]): Permission[] {
 export function isRole(value: string): value is Role {
   return (ROLES as readonly string[]).includes(value);
 }
+
+export * from './notes';

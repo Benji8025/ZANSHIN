@@ -6,18 +6,34 @@ import { AuditService } from '../audit/audit.service';
 import { CryptoService } from '../common/crypto.service';
 import type { Actor, RequestMeta } from '../common/actor';
 import { clinicalAccess } from './clinical.service';
-import { addendumSchema, createNoteSchema, NOTE_FIELDS, NoteContent, noteContentSchema, updateNoteSchema } from './clinical.schemas';
+import { NOTE_KIND_LABEL, NOTE_KIND_ROLE, noteFields, type NoteKind } from '@clinica/permissions';
+import { addendumSchema, createNoteSchema, NoteContent, noteContentSchema, updateNoteSchema } from './clinical.schemas';
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
 /** Texto canónico que se firma: cualquier cambio posterior (en la base o en el cifrado) altera la huella. */
 export function noteDigest(n: { id: string; patientId: string; authorId: string; sessionDate: string; kind: string; signedAt: string; content: NoteContent }) {
-  const content = Object.fromEntries(NOTE_FIELDS.map((f) => [f, n.content[f] ?? '']));
+  const content = Object.fromEntries(noteFields(n.kind).map((f) => [f.key, n.content[f.key] ?? '']));
   return sha256(JSON.stringify({ v: 1, id: n.id, patientId: n.patientId, authorId: n.authorId, sessionDate: n.sessionDate,
     kind: n.kind, signedAt: n.signedAt, content }));
 }
 export function addendumDigest(a: { id: string; noteId: string; authorId: string; createdAt: string; text: string }) {
   return sha256(JSON.stringify({ v: 1, ...a }));
+}
+
+/** Deja el contenido con exactamente los campos de la plantilla del tipo de nota. */
+export function normalizeContent(kind: string, content: NoteContent): NoteContent {
+  const fields = noteFields(kind);
+  const extra = Object.keys(content).filter((k) => !fields.some((f) => f.key === k));
+  if (extra.length) throw new BadRequestException(`Campos que no son de la plantilla «${NOTE_KIND_LABEL[kind as NoteKind] ?? kind}»: ${extra.join(', ')}`);
+  return Object.fromEntries(fields.map((f) => [f.key, (content[f.key] ?? '').trim()]));
+}
+
+function assertKindRole(actor: Actor, kind: string) {
+  const role = NOTE_KIND_ROLE[kind as NoteKind];
+  if (role && !actor.roles.includes(role)) {
+    throw new ForbiddenException(`La ${NOTE_KIND_LABEL[kind as NoteKind].toLowerCase()} la redacta ${role === 'PSICOLOGIA' ? 'psicología' : 'psiquiatría'}`);
+  }
 }
 
 const READ_ONLY_MSG = 'El paciente fue dado de alta o de baja: sus notas son de solo lectura para ti';
@@ -88,6 +104,8 @@ export class NotesService {
       const acc = await clinicalAccess(db, patientId);
       if (!acc.equipo) throw new ForbiddenException(acc.anterior ? READ_ONLY_MSG : 'Solo el equipo tratante escribe notas de este paciente');
       await this.assertSessionDate(db, input.sessionDate);
+      assertKindRole(actor, input.kind);
+      const content = normalizeContent(input.kind, input.content);
       if (input.appointmentId) {
         const { rows: [a] } = await db.query(
           'SELECT 1 FROM appointments WHERE id = $1 AND patient_id = $2 AND professional_id = app_user_id()', [input.appointmentId, patientId]);
@@ -97,7 +115,7 @@ export class NotesService {
       await db.query(
         `INSERT INTO clinical_notes (id, clinic_id, patient_id, author_id, appointment_id, session_date, kind, content_enc)
          VALUES ($1, app_clinic_id(), $2, app_user_id(), $3, $4, $5, $6)`,
-        [id, patientId, input.appointmentId ?? null, input.sessionDate, input.kind, this.encryptContent(id, input.content)]);
+        [id, patientId, input.appointmentId ?? null, input.sessionDate, input.kind, this.encryptContent(id, content)]);
       return { id };
     });
   }
@@ -106,10 +124,20 @@ export class NotesService {
     return this.db.asActor(actor, meta, async (db) => {
       const n = await this.loadOwnDraft(db, actor, id);
       if (input.sessionDate) await this.assertSessionDate(db, input.sessionDate);
+      const kind = input.kind ?? n.kind;
+      if (input.kind) assertKindRole(actor, input.kind);
+      // Cambiar entre plantillas distintas exige mandar el contenido de la nueva.
+      let content = input.content ? normalizeContent(kind, input.content) : null;
+      if (!content && noteFields(kind) !== noteFields(n.kind)) {
+        if (Object.values(this.decryptContent(n)).some((v) => v)) {
+          throw new BadRequestException('Esta nota usa otra plantilla: para cambiar el tipo, envía el contenido de la nueva o empieza otra nota');
+        }
+        content = normalizeContent(kind, {});
+      }
       await db.query(
         `UPDATE clinical_notes SET session_date = coalesce($2::date, session_date), kind = coalesce($3::note_kind, kind),
                 content_enc = coalesce($4, content_enc) WHERE id = $1`,
-        [id, input.sessionDate ?? null, input.kind ?? null, input.content ? this.encryptContent(n.id, input.content) : null]);
+        [id, input.sessionDate ?? null, input.kind ?? null, content ? this.encryptContent(n.id, content) : null]);
       return { ok: true };
     });
   }
@@ -127,7 +155,7 @@ export class NotesService {
     return this.db.asActor(actor, meta, async (db) => {
       const n = await this.loadOwnDraft(db, actor, id);
       const content = this.decryptContent(n);
-      if (!NOTE_FIELDS.some((f) => content[f].trim())) throw new BadRequestException('La nota está vacía');
+      if (!Object.values(content).some((v) => v.trim())) throw new BadRequestException('La nota está vacía');
       const signedAt = new Date();
       const hash = noteDigest({ id, patientId: n.patient_id, authorId: n.author_id, sessionDate: n.session_date,
         kind: n.kind, signedAt: signedAt.toISOString(), content });
@@ -185,6 +213,7 @@ export class NotesService {
     return this.crypto.encrypt(JSON.stringify(content), `note:${id}`);
   }
   private decryptContent(n: NoteRow): NoteContent {
-    return noteContentSchema.parse(JSON.parse(this.crypto.decrypt(n.content_enc, `note:${n.id}`)));
+    const raw = noteContentSchema.parse(JSON.parse(this.crypto.decrypt(n.content_enc, `note:${n.id}`)));
+    return Object.fromEntries(noteFields(n.kind).map((f) => [f.key, raw[f.key] ?? '']));
   }
 }

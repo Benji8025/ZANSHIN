@@ -17,11 +17,11 @@ interface Study {
 }
 interface StudiesData { puedeSolicitar: boolean; puedeRegistrarResultado: boolean; estudios: Study[] }
 
-const MAX_MB = 10;
-const ACCEPT = 'application/pdf,image/jpeg,image/png';
-const kb = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+export const MAX_MB = 10;
+export const ACCEPT = 'application/pdf,image/jpeg,image/png';
+export const kb = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
-function toBase64(file: File): Promise<string> {
+export function toBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result).split(',')[1] ?? '');

@@ -21,7 +21,7 @@ type In<S extends z.ZodType> = z.infer<S>;
 export const STUDY_FILE_ROUTE = '/studies/:id/files';
 const verificationCode = new ZodPipe(z.string().regex(/^[A-Za-z0-9_-]{20,64}$/, 'Código inválido'));
 
-function sendFile(reply: FastifyReply, f: { filename: string; mimeType: string; buffer: Buffer }) {
+export function sendFile(reply: FastifyReply, f: { filename: string; mimeType: string; buffer: Buffer }) {
   const ascii = f.filename.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
   reply.header('Content-Type', f.mimeType);
   reply.header('Content-Disposition', `inline; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(f.filename)}`);

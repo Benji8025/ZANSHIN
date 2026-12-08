@@ -1,3 +1,4 @@
+import { NOTE_KIND_LABEL } from '@clinica/permissions';
 export const PATIENT_STATUS: Record<string, { label: string; tone: Tone }> = {
   PENDIENTE_PRIMERA_VEZ: { label: 'Pendiente 1ª vez', tone: 'amber' },
   ACTIVO: { label: 'Activo', tone: 'green' },
@@ -48,6 +49,9 @@ export const AUDIT_ACTION: Record<string, string> = {
   SHARE_REVOKED: 'Revocó acceso a notas',
   PRESCRIPTION_ISSUED: 'Emitió receta', PRESCRIPTION_PRINTED: 'Imprimió receta', PRESCRIPTION_CANCELLED: 'Canceló receta',
   STUDY_ORDER_PRINTED: 'Imprimió solicitud de estudio', CLINIC_UPDATED: 'Cambió datos de la clínica',
+  REPORT_SIGNED: 'Firmó informe de evaluación', REPORT_PRINTED: 'Imprimió informe de evaluación',
+  LETTER_APPROVED: 'Aprobó carta', LETTER_PRINTED: 'Imprimió carta', LETTER_CANCELLED: 'Canceló carta',
+  CONSENT_SIGNED: 'Recabó consentimiento firmado', CONSENT_PRINTED: 'Imprimió consentimiento', CONSENT_REVOKED: 'Revocó consentimiento',
 };
 
 export type Tone = 'slate' | 'green' | 'blue' | 'amber' | 'red' | 'violet';
@@ -111,18 +115,7 @@ export const SUMMARY_FIELDS: { key: string; label: string; hint?: string }[] = [
   { key: 'consumoSustancias', label: 'Consumo de sustancias' },
   { key: 'planTratamiento', label: 'Plan de tratamiento', hint: 'Objetivos y enfoque acordados por el equipo.' },
 ];
-export const NOTE_KIND: Record<string, string> = {
-  PRIMERA_VEZ: 'Primera vez', SEGUIMIENTO: 'Seguimiento', INTERCONSULTA: 'Interconsulta',
-  CRISIS: 'Intervención en crisis', CIERRE: 'Cierre / alta', OTRA: 'Otra',
-};
-/** Plantilla de la nota de sesión. */
-export const NOTE_FIELDS: { key: 'temas' | 'observaciones' | 'intervencion' | 'plan' | 'riesgo'; label: string; hint: string }[] = [
-  { key: 'temas', label: 'Temas y motivo de la sesión', hint: 'Lo que trajo el paciente y lo que se trabajó.' },
-  { key: 'observaciones', label: 'Observaciones / examen mental', hint: 'Apariencia, afecto, pensamiento, juicio.' },
-  { key: 'intervencion', label: 'Intervenciones', hint: 'Técnicas y abordaje utilizados.' },
-  { key: 'plan', label: 'Acuerdos, tareas y plan', hint: 'Lo acordado para la siguiente sesión.' },
-  { key: 'riesgo', label: 'Valoración de riesgo', hint: 'Ideación, conductas de riesgo, factores protectores.' },
-];
+export const NOTE_KIND: Record<string, string> = NOTE_KIND_LABEL;
 export const SHARE_STATUS: Record<string, { label: string; tone: Tone }> = {
   SOLICITADA: { label: 'Solicitada', tone: 'amber' },
   PROPUESTA: { label: 'Por aprobar', tone: 'blue' },
@@ -154,4 +147,27 @@ export const STUDY_STATUS: Record<string, { label: string; tone: Tone }> = {
   SOLICITADO: { label: 'Pendiente de resultado', tone: 'amber' },
   CON_RESULTADO: { label: 'Con resultado', tone: 'green' },
   CANCELADO: { label: 'Cancelado', tone: 'slate' },
+};
+
+// --- Fase 4: evaluación y documentos -----------------------------------
+export const REPORT_FIELDS: { key: string; label: string; hint?: string; required?: boolean; rows?: number }[] = [
+  { key: 'motivo', label: 'Motivo de la evaluación', hint: 'Quién la solicita y para qué.' },
+  { key: 'antecedentes', label: 'Antecedentes relevantes' },
+  { key: 'instrumentos', label: 'Instrumentos y procedimientos', hint: 'Entrevistas, pruebas aplicadas y fechas.' },
+  { key: 'resultados', label: 'Resultados', required: true, rows: 6 },
+  { key: 'impresion', label: 'Impresión diagnóstica', hint: 'Con código CIE-10/CIE-11 o DSM-5-TR si aplica.' },
+  { key: 'conclusiones', label: 'Conclusiones', required: true, rows: 4 },
+  { key: 'recomendaciones', label: 'Recomendaciones', rows: 4 },
+];
+export const LETTER_KIND: Record<string, string> = {
+  CONSTANCIA_ASISTENCIA: 'Constancia de asistencia', CONSTANCIA_TRATAMIENTO: 'Constancia de tratamiento', CARTA_ALTA: 'Carta de alta', OTRA: 'Otra carta',
+};
+export const LETTER_STATUS: Record<string, { label: string; tone: Tone }> = {
+  SOLICITADA: { label: 'Por aprobar', tone: 'amber' }, APROBADA: { label: 'Lista para entregar', tone: 'blue' },
+  ENTREGADA: { label: 'Entregada', tone: 'green' }, RECHAZADA: { label: 'No aprobada', tone: 'slate' }, CANCELADA: { label: 'Cancelada', tone: 'red' },
+};
+export const DELIVERY_METHOD: Record<string, string> = { IMPRESA: 'Impresa, en mano', CORREO: 'Por correo electrónico', OTRO: 'Otro medio' };
+export const CONSENT_KIND: Record<string, string> = {
+  TRATAMIENTO_PSICOLOGICO: 'Tratamiento psicológico', TRATAMIENTO_PSIQUIATRICO: 'Tratamiento psiquiátrico',
+  AVISO_PRIVACIDAD: 'Aviso de privacidad', TELECONSULTA: 'Teleconsulta', OTRO: 'Otro',
 };

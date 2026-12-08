@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { uploadSchema } from '../common/files';
 
 const text = (max: number) => z.string().trim().max(max);
 const optText = (max: number) => text(max).optional().transform((v) => v || undefined);
@@ -65,12 +66,7 @@ export const studyResultSchema = z.object({
   summary: text(4000).min(2, 'Escribe la interpretación o un resumen del resultado'),
 });
 
-export const MAX_FILE_BYTES = 10 * 1024 * 1024;
-export const studyFileSchema = z.object({
-  filename: text(200).min(1),
-  mimeType: z.enum(['application/pdf', 'image/jpeg', 'image/png']),
-  dataBase64: z.string().min(4).max(Math.ceil(MAX_FILE_BYTES / 3) * 4 + 4),
-});
+export const studyFileSchema = uploadSchema;
 
 export const clinicSchema = z.object({
   name: text(120).min(2),

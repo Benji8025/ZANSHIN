@@ -33,14 +33,14 @@ export const CONTROLLED_LEGEND: Record<Exclude<Controlled, 'NO'>, string> = {
   PSICOTROPICO_IV: 'Contiene psicotrópico del grupo IV: puede surtirse hasta tres veces dentro de los seis meses siguientes a su expedición.',
 };
 
-const INK = '#0f172a', MUTED = '#475569', LINE = '#cbd5e1', ACCENT = '#0f766e', RED = '#b91c1c';
-const M = 48;
+export const INK = '#0f172a', MUTED = '#475569', LINE = '#cbd5e1', ACCENT = '#0f766e', RED = '#b91c1c';
+export const M = 48;
 
-const fmt = (iso: string, tz: string, withTime = false) => new Intl.DateTimeFormat('es-MX', {
+export const fmt = (iso: string, tz: string, withTime = false) => new Intl.DateTimeFormat('es-MX', {
   timeZone: tz, day: 'numeric', month: 'long', year: 'numeric', ...(withTime ? { hour: '2-digit', minute: '2-digit' } : {}),
 }).format(new Date(iso));
 
-function toBuffer(doc: PDFKit.PDFDocument): Promise<Buffer> {
+export function toBuffer(doc: PDFKit.PDFDocument): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     doc.on('data', (c: Buffer) => chunks.push(c));
@@ -50,13 +50,13 @@ function toBuffer(doc: PDFKit.PDFDocument): Promise<Buffer> {
   });
 }
 
-function newDoc(title: string) {
+export function newDoc(title: string) {
   // Fecha de creación fija: el mismo documento produce los mismos bytes.
   return new PDFDocument({ size: 'LETTER', margin: M, bufferPages: true,
     info: { Title: title, Producer: 'Expediente clínico', Creator: 'Expediente clínico', CreationDate: new Date(0) } });
 }
 
-function header(doc: PDFKit.PDFDocument, clinic: ClinicHeader, docTitle: string, folio: string, dateText: string) {
+export function header(doc: PDFKit.PDFDocument, clinic: ClinicHeader, docTitle: string, folio: string, dateText: string, folioPrefix = 'Folio ') {
   const w = doc.page.width - 2 * M;
   doc.fillColor(INK).font('Helvetica-Bold').fontSize(15).text(clinic.name, M, M, { width: w * 0.62 });
   doc.font('Helvetica').fontSize(8.5).fillColor(MUTED);
@@ -66,14 +66,14 @@ function header(doc: PDFKit.PDFDocument, clinic: ClinicHeader, docTitle: string,
   if (contact) doc.text(contact, { width: w * 0.62 });
   const leftBottom = doc.y;
   doc.font('Helvetica-Bold').fontSize(11).fillColor(ACCENT).text(docTitle, M + w * 0.62, M, { width: w * 0.38, align: 'right' });
-  doc.font('Helvetica-Bold').fontSize(10).fillColor(INK).text(`Folio ${folio}`, { width: w * 0.38, align: 'right' });
+  doc.font('Helvetica-Bold').fontSize(10).fillColor(INK).text(`${folioPrefix}${folio}`, { width: w * 0.38, align: 'right' });
   doc.font('Helvetica').fontSize(9).fillColor(MUTED).text(dateText, { width: w * 0.38, align: 'right' });
   const y = Math.max(leftBottom, doc.y) + 8;
   doc.moveTo(M, y).lineTo(M + w, y).lineWidth(1.2).strokeColor(ACCENT).stroke();
   doc.x = M; doc.y = y + 10;
 }
 
-function prescriberBlock(doc: PDFKit.PDFDocument, p: Prescriber) {
+export function prescriberBlock(doc: PDFKit.PDFDocument, p: Prescriber) {
   const w = doc.page.width - 2 * M;
   doc.font('Helvetica-Bold').fontSize(11).fillColor(INK).text(p.name, M, doc.y, { width: w });
   doc.font('Helvetica').fontSize(8.5).fillColor(MUTED);
@@ -83,7 +83,7 @@ function prescriberBlock(doc: PDFKit.PDFDocument, p: Prescriber) {
 }
 
 /** Fila de pares «etiqueta: valor», en línea; pasa a la siguiente si no caben. */
-function pairs(doc: PDFKit.PDFDocument, items: [string, string | undefined][]) {
+export function pairs(doc: PDFKit.PDFDocument, items: [string, string | undefined][]) {
   const shown = items.filter(([, v]) => v) as [string, string][];
   if (!shown.length) return;
   const right = doc.page.width - M, gap = 22, lh = 14;
@@ -102,13 +102,13 @@ function pairs(doc: PDFKit.PDFDocument, items: [string, string | undefined][]) {
   doc.x = M; doc.y = y + lh;
 }
 
-function rule(doc: PDFKit.PDFDocument) {
+export function rule(doc: PDFKit.PDFDocument) {
   const y = doc.y + 4;
   doc.moveTo(M, y).lineTo(doc.page.width - M, y).lineWidth(0.5).strokeColor(LINE).stroke();
   doc.y = y + 8;
 }
 
-function signatureAndQr(doc: PDFKit.PDFDocument, p: Prescriber, qr: Buffer | null, verifyUrl: string | null) {
+export function signatureAndQr(doc: PDFKit.PDFDocument, p: Prescriber, qr: Buffer | null, verifyUrl: string | null, noun = 'esta receta') {
   const w = doc.page.width - 2 * M;
   const blockH = 110;
   if (doc.y > doc.page.height - M - blockH - 30) doc.addPage();
@@ -122,11 +122,11 @@ function signatureAndQr(doc: PDFKit.PDFDocument, p: Prescriber, qr: Buffer | nul
     const size = 92;
     doc.image(qr, M + w - size, top - 4, { width: size });
     doc.font('Helvetica').fontSize(7).fillColor(MUTED)
-      .text('Verifique la autenticidad y vigencia de esta receta escaneando el código.', M + w - size - 150, top + 22, { width: 140, align: 'right' });
+      .text(`Verifique la autenticidad y vigencia de ${noun} escaneando el código.`, M + w - size - 150, top + 22, { width: 140, align: 'right' });
   }
 }
 
-function footer(doc: PDFKit.PDFDocument, text: string) {
+export function footer(doc: PDFKit.PDFDocument, text: string) {
   const range = doc.bufferedPageRange();
   for (let i = range.start; i < range.start + range.count; i++) {
     doc.switchToPage(i);
@@ -138,7 +138,7 @@ function footer(doc: PDFKit.PDFDocument, text: string) {
   }
 }
 
-function cancelledStamp(doc: PDFKit.PDFDocument, label: string, detail: string) {
+export function cancelledStamp(doc: PDFKit.PDFDocument, label: string, detail: string) {
   const range = doc.bufferedPageRange();
   for (let i = range.start; i < range.start + range.count; i++) {
     doc.switchToPage(i);

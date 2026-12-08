@@ -67,7 +67,7 @@ Las pruebas crean y borran bases de datos temporales.
 | GET | `/reminders/pending?date` · POST `/appointments/:id/reminders` · PATCH `/reminders/:id` | Recepción y Dirección |
 | GET/PUT | `/patients/:id/clinical` (ficha clínica, riesgo y diagnósticos; `version` evita que dos ediciones se pisen) | equipo tratante y Dirección; tras alta o baja, solo lectura |
 | POST | `/patients/:id/diagnoses` · PATCH `/diagnoses/:id` | equipo tratante y Dirección |
-| GET/POST | `/patients/:id/notes` · GET/PATCH/DELETE `/notes/:id` · POST `/notes/:id/sign`, `/notes/:id/addenda` | el autor escribe; leen el autor, Dirección (firmadas) y quien tenga acceso aprobado |
+| GET/POST | `/patients/:id/notes` · GET/PATCH/DELETE `/notes/:id` · POST `/notes/:id/sign`, `/notes/:id/addenda` (`kind` ENTREVISTA_PSICOLOGICA / ENTREVISTA_PSIQUIATRICA usa la plantilla de entrevista inicial) | el autor escribe; leen el autor, Dirección (firmadas) y quien tenga acceso aprobado |
 | GET | `/shares` · POST `/patients/:id/share-requests`, `/patients/:id/shares`, `/shares/:id/{propose,decline,revoke}` | Psicología y Psiquiatría |
 | POST | `/shares/:id/approve`, `/shares/:id/reject` | Dirección |
 | GET | `/notifications`, `/notifications/unread-count` · POST `/notifications/:id/read`, `/notifications/read-all?link=` | cada usuario, los suyos |
@@ -78,3 +78,16 @@ Las pruebas crean y borran bases de datos temporales.
 | GET/POST | `/patients/:id/medications` · POST `/medications/:id/end` | lee todo el equipo tratante; registra y suspende psiquiatría del equipo |
 | GET/POST | `/patients/:id/studies` · GET `/studies/:id/pdf` · POST `/studies/:id/cancel` | solicita psiquiatría del equipo; leen el equipo tratante y Dirección; cancela quien lo solicitó o Dirección |
 | POST | `/studies/:id/result`, `/studies/:id/files` (PDF/JPG/PNG en base64, máx. 10 MB) · GET `/study-files/:id` | cualquier profesional del equipo tratante actual |
+| GET | `/psychometrics/instruments` (tamizaje, TCC y tercera generación: reactivos, inversos, subescalas y bandas) | equipo clínico y Dirección |
+| GET/POST | `/patients/:id/psychometrics` (calificada por el sistema u «otra prueba» capturada) | leen el equipo tratante y Dirección; registra psicología o psiquiatría del equipo actual |
+| POST | `/psychometrics/:id/void`, `/psychometrics/:id/files` · GET `/psychometric-files/:id` | anula quien la aplicó o Dirección; adjunta el equipo actual |
+| GET/POST | `/patients/:id/reports` · GET/PATCH/DELETE `/reports/:id` · POST `/reports/:id/sign` · GET `/reports/:id/pdf` | el autor redacta y firma; firmados los leen el equipo tratante y Dirección |
+| GET | `/letters?status=` (bandeja) · GET/POST `/patients/:id/letters` · GET/PATCH `/letters/:id` · GET `/letters/:id/pdf` | Recepción, Dirección, quien la solicitó y quien firma |
+| POST | `/letters/:id/approve`, `/letters/:id/reject` | solo el profesional firmante |
+| POST | `/letters/:id/deliver` · `/letters/:id/cancel` | entrega Recepción o Dirección; cancela quien la pidió (pendiente) o el firmante o Dirección (aprobada) |
+| GET | `/public/letters/:code` (verificación del QR, sin sesión, iniciales del paciente) | público |
+| GET/PUT | `/letter-templates`, `/letter-templates/:kind` | todos leen; Dirección edita |
+| GET/POST | `/consent-templates?todas=1`, `/consent-templates/:kind` (cada cambio crea una versión nueva) | todos leen; Dirección crea versiones |
+| GET | `/patients/:id/consents` (firmados, pendientes y tutores que pueden firmar) · GET `/consents/:id/pdf` | Recepción, Dirección y el equipo tratante |
+| POST | `/patients/:id/consents/preview`, `/patients/:id/consents` (firma PNG en base64) | Recepción, Dirección y el equipo tratante actual |
+| POST | `/consents/:id/revoke` | Recepción y Dirección |

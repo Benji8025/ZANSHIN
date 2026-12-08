@@ -9,7 +9,8 @@ import type { Actor, RequestMeta } from '../common/actor';
 import { clinicalAccess, clinicalBasis } from '../clinical/clinical.service';
 import { assertPsychiatryTeam, documentParties, READ_ONLY_MSG, requireLicense, sha256 } from './common';
 import { studyOrderPdf } from './pdf';
-import { cancelSchema, MAX_FILE_BYTES, orderStudySchema, studyFileSchema, studyResultSchema } from './psychiatry.schemas';
+import { cancelSchema, orderStudySchema, studyFileSchema, studyResultSchema } from './psychiatry.schemas';
+import { decodeUpload } from '../common/files';
 
 interface StudyRow {
   id: string; patient_id: string; ordered_by: string; folio: string; kind: string; name: string; indication: string | null;
@@ -18,12 +19,6 @@ interface StudyRow {
   solicitado_por: string; resultado_por: string | null;
 }
 
-/** Firma de los primeros bytes: el tipo declarado debe coincidir con el contenido real. */
-const MAGIC: Record<string, (b: Buffer) => boolean> = {
-  'application/pdf': (b) => b.subarray(0, 5).toString('latin1') === '%PDF-',
-  'image/jpeg': (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
-  'image/png': (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
-};
 const MAX_FILES_PER_STUDY = 10;
 
 /**
@@ -116,16 +111,14 @@ export class StudiesService {
     return this.db.asActor(actor, meta, async (db) => {
       const s = await this.loadWritable(db, id);
       if (s.status === 'CANCELADO') throw new ConflictException('El estudio está cancelado');
-      const data = Buffer.from(input.dataBase64, 'base64');
-      if (!data.length || data.length > MAX_FILE_BYTES) throw new BadRequestException('El archivo debe pesar como máximo 10 MB');
-      if (!MAGIC[input.mimeType](data)) throw new BadRequestException('El contenido del archivo no corresponde a un PDF, JPG o PNG');
+      const { data, filename } = decodeUpload(input);
       const { rows: [{ n }] } = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM study_files WHERE study_id = $1', [id]);
       if (n >= MAX_FILES_PER_STUDY) throw new BadRequestException(`Máximo ${MAX_FILES_PER_STUDY} archivos por estudio`);
       const fileId = randomUUID();
       await db.query(
         `INSERT INTO study_files (id, clinic_id, study_id, patient_id, filename, mime_type, size_bytes, sha256, content_enc, uploaded_by)
          VALUES ($1, app_clinic_id(), $2, $3, $4, $5, $6, $7, $8, app_user_id())`,
-        [fileId, id, s.patient_id, input.filename.replace(/[\\/\u0000-\u001f]/g, '_'), input.mimeType, data.length, sha256(data),
+        [fileId, id, s.patient_id, filename, input.mimeType, data.length, sha256(data),
          this.crypto.encryptBuffer(data, `studyfile:${fileId}`)]);
       return { id: fileId };
     });
