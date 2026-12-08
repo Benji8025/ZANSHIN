@@ -1,10 +1,12 @@
 import { Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put } from '@nestjs/common';
 import { z } from 'zod';
 import { DbService } from '../db/db.service';
+import { AuditService } from '../audit/audit.service';
 import { RequirePermissions } from '../policy/policy.decorators';
 import { CurrentActor, Meta } from '../common/request-meta';
 import type { Actor, RequestMeta } from '../common/actor';
 import { ZodPipe } from '../common/zod.pipe';
+import { clinicSchema } from '../psychiatry/psychiatry.schemas';
 
 const uuid = new ParseUUIDPipe();
 const roomSchema = z.object({ name: z.string().trim().min(1).max(80), active: z.boolean().default(true) });
@@ -21,7 +23,27 @@ const templateSchema = z.object({ body: z.string().trim().min(10).max(1000), act
 /** Catálogos de la clínica: lectura para todo el personal, edición solo Dirección. */
 @Controller()
 export class CatalogController {
-  constructor(private readonly db: DbService) {}
+  constructor(private readonly db: DbService, private readonly audit: AuditService) {}
+
+  /** Datos de la clínica que se imprimen en recetas y solicitudes. */
+  @Get('clinic')
+  clinic(@CurrentActor() a: Actor, @Meta() m: RequestMeta) {
+    return this.db.asActor(a, m, async (db) => (await db.query(
+      'SELECT name, legal_name, rfc, address, phone, email, timezone FROM clinics WHERE id = app_clinic_id()')).rows[0]);
+  }
+
+  @Put('clinic')
+  @RequirePermissions('settings:manage')
+  updateClinic(@CurrentActor() a: Actor, @Meta() m: RequestMeta, @Body(new ZodPipe(clinicSchema)) b: z.infer<typeof clinicSchema>) {
+    return this.db.asActor(a, m, async (db) => {
+      const { rows: [c] } = await db.query(
+        `UPDATE clinics SET name = $1, legal_name = $2, rfc = $3, address = $4, phone = $5, email = $6 WHERE id = app_clinic_id()
+         RETURNING name, legal_name, rfc, address, phone, email, timezone`,
+        [b.name, b.legalName ?? null, b.rfc ?? null, b.address ?? null, b.phone ?? null, b.email ?? null]);
+      await this.audit.log(db, { action: 'CLINIC_UPDATED', entityType: 'clinic', entityId: a.clinicId });
+      return c;
+    });
+  }
 
   @Get('rooms')
   rooms(@CurrentActor() a: Actor, @Meta() m: RequestMeta) {

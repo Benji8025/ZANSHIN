@@ -47,6 +47,24 @@ export class CryptoService {
     return Buffer.concat([decipher.update(Buffer.from(ct, 'base64')), decipher.final()]).toString('utf8');
   }
 
+  /** Archivos binarios (resultados de estudios): `v1` + iv(12) + tag(16) + texto cifrado, para guardar como bytea. */
+  encryptBuffer(data: Buffer, aad: string): Buffer {
+    const iv = randomBytes(12);
+    const cipher = createCipheriv('aes-256-gcm', this.keys[this.active], iv);
+    cipher.setAAD(Buffer.from(aad));
+    const ct = Buffer.concat([cipher.update(data), cipher.final()]);
+    return Buffer.concat([Buffer.from(this.active), iv, cipher.getAuthTag(), ct]);
+  }
+
+  decryptBuffer(payload: Buffer, aad: string): Buffer {
+    const key = this.keys[payload.subarray(0, 2).toString()];
+    if (!key) throw new Error('Llave de cifrado desconocida');
+    const decipher = createDecipheriv('aes-256-gcm', key, payload.subarray(2, 14));
+    decipher.setAAD(Buffer.from(aad));
+    decipher.setAuthTag(payload.subarray(14, 30));
+    return Buffer.concat([decipher.update(payload.subarray(30)), decipher.final()]);
+  }
+
   static newToken(): string {
     return randomBytes(32).toString('base64url');
   }
