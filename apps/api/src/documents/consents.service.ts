@@ -163,7 +163,7 @@ export class ConsentsService {
       const clinic = Object.fromEntries(Object.entries({ name: c.clinic_name, legalName: c.legal_name, rfc: c.rfc, address: c.address,
         phone: c.phone, email: c.email }).filter(([, v]) => v)) as { name: string };
       const buffer = await documentPdf({
-        clinic, kindLabel: 'CONSENTIMIENTO', folio: `v${c.version}`, dateText: fmt((c.signed_at as Date).toISOString(), tz),
+        clinic, kindLabel: 'CONSENTIMIENTO', folio: String(c.version), folioPrefix: 'Texto versión ', dateText: fmt((c.signed_at as Date).toISOString(), tz),
         title: c.title, sections: [{ text: c.body }],
         signature: { kind: 'AUTOGRAFA', name: c.signer_name, image,
           caption: c.signer_kind === 'TUTOR' ? `${cap(c.relationship ?? 'tutor')} y representante legal` : 'Paciente',

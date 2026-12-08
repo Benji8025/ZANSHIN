@@ -15,6 +15,8 @@ import { ClinicalSummary } from '@/components/clinical-summary';
 import { ClinicalNotes } from '@/components/clinical-notes';
 import { MedicationSection } from '@/components/medication';
 import { StudiesSection } from '@/components/studies';
+import { EvaluationSection } from '@/components/evaluation';
+import { DocumentsSection } from '@/components/documents';
 import { cx } from '@/components/ui';
 
 interface Guardian { id: string; full_name: string; relationship: string; phone: string | null; email: string | null;
@@ -44,7 +46,9 @@ export default function PatientPage() {
   const sections = [{ id: 'datos', label: 'Datos y agenda' },
     ...(clinical ? [{ id: 'ficha', label: 'Ficha clínica' }, { id: 'notas', label: 'Notas de sesión' },
       { id: 'medicacion', label: can('prescriptions:read') ? 'Medicación y recetas' : 'Medicación' }] : []),
-    ...(can('medical_studies:read') ? [{ id: 'estudios', label: 'Estudios' }] : [])];
+    ...(can('medical_studies:read') ? [{ id: 'estudios', label: 'Estudios' }] : []),
+    ...(can('psychometrics:read') ? [{ id: 'evaluacion', label: 'Evaluación' }] : []),
+    ...(can('letters:draft', 'consents:read') ? [{ id: 'documentos', label: 'Documentos' }] : [])];
   const section = sections.some((x) => x.id === params.get('seccion')) ? params.get('seccion')! : 'datos';
   const goTo = (s: string) => router.replace(`/pacientes/${id}${s === 'datos' ? '' : `?seccion=${s}`}`, { scroll: false });
   const [modal, setModal] = useState<null | 'status' | 'edit' | 'guardian' | 'assign' | 'appointment' | { assignment: Assignment }>(null);
@@ -98,6 +102,8 @@ export default function PatientPage() {
       {section === 'notas' && <ClinicalNotes patientId={p.id} team={p.equipo_tratante} />}
       {section === 'medicacion' && <MedicationSection patientId={p.id} />}
       {section === 'estudios' && <StudiesSection patientId={p.id} />}
+      {section === 'evaluacion' && <EvaluationSection patientId={p.id} />}
+      {section === 'documentos' && <DocumentsSection patientId={p.id} team={p.equipo_tratante} readOnly={readOnly} />}
 
       {section === 'datos' && <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">

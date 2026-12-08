@@ -8,6 +8,7 @@ export interface DocumentSpec {
   clinic: ClinicHeader;
   kindLabel: string;                 // «CARTA», «INFORME DE EVALUACIÓN», «CONSENTIMIENTO»
   folio: string;
+  folioPrefix?: string;             // por omisión «Folio »
   dateText: string;
   title: string;
   author?: Prescriber;               // bloque del profesional bajo el encabezado
@@ -26,7 +27,7 @@ export interface DocumentSpec {
 export async function documentPdf(s: DocumentSpec) {
   const doc = newDoc(`${s.title} ${s.folio}`);
   const w = doc.page.width - 2 * M;
-  header(doc, s.clinic, s.kindLabel, s.folio, s.dateText);
+  header(doc, s.clinic, s.kindLabel, s.folio, s.dateText, s.folioPrefix);
   if (s.author) { prescriberBlock(doc, s.author); rule(doc); }
   if (s.fields?.length) { pairs(doc, s.fields); rule(doc); }
   doc.on('pageAdded', () => {
@@ -44,7 +45,11 @@ export async function documentPdf(s: DocumentSpec) {
   for (const sec of s.sections) {
     if (!sec.text.trim()) continue;
     if (sec.heading) doc.font('Helvetica-Bold').fontSize(10).fillColor(ACCENT).text(sec.heading, { width: w });
-    doc.font('Helvetica').fontSize(10.5).fillColor(INK).text(sec.text.trim(), { width: w, align: 'justify', paragraphGap: 6, lineGap: 1.5 });
+    // Párrafos separados por línea en blanco: un solo espacio entre ellos, no doble
+    for (const para of sec.text.trim().split(/\n\s*\n/)) {
+      doc.font('Helvetica').fontSize(10.5).fillColor(INK).text(para.trim(), { width: w, align: 'justify', paragraphGap: 3, lineGap: 1.5 });
+      doc.moveDown(0.4);
+    }
     doc.moveDown(0.6);
   }
 

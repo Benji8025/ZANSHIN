@@ -78,3 +78,16 @@ Las pruebas crean y borran bases de datos temporales.
 | GET/POST | `/patients/:id/medications` · POST `/medications/:id/end` | lee todo el equipo tratante; registra y suspende psiquiatría del equipo |
 | GET/POST | `/patients/:id/studies` · GET `/studies/:id/pdf` · POST `/studies/:id/cancel` | solicita psiquiatría del equipo; leen el equipo tratante y Dirección; cancela quien lo solicitó o Dirección |
 | POST | `/studies/:id/result`, `/studies/:id/files` (PDF/JPG/PNG en base64, máx. 10 MB) · GET `/study-files/:id` | cualquier profesional del equipo tratante actual |
+| GET | `/psychometrics/instruments` (PHQ-9, GAD-7, AUDIT con reactivos y bandas) | equipo clínico y Dirección |
+| GET/POST | `/patients/:id/psychometrics` (calificada por el sistema u «otra prueba» capturada) | leen el equipo tratante y Dirección; registra psicología o psiquiatría del equipo actual |
+| POST | `/psychometrics/:id/void`, `/psychometrics/:id/files` · GET `/psychometric-files/:id` | anula quien la aplicó o Dirección; adjunta el equipo actual |
+| GET/POST | `/patients/:id/reports` · GET/PATCH/DELETE `/reports/:id` · POST `/reports/:id/sign` · GET `/reports/:id/pdf` | el autor redacta y firma; firmados los leen el equipo tratante y Dirección |
+| GET | `/letters?status=` (bandeja) · GET/POST `/patients/:id/letters` · GET/PATCH `/letters/:id` · GET `/letters/:id/pdf` | Recepción, Dirección, quien la solicitó y quien firma |
+| POST | `/letters/:id/approve`, `/letters/:id/reject` | solo el profesional firmante |
+| POST | `/letters/:id/deliver` · `/letters/:id/cancel` | entrega Recepción o Dirección; cancela quien la pidió (pendiente) o el firmante o Dirección (aprobada) |
+| GET | `/public/letters/:code` (verificación del QR, sin sesión, iniciales del paciente) | público |
+| GET/PUT | `/letter-templates`, `/letter-templates/:kind` | todos leen; Dirección edita |
+| GET/POST | `/consent-templates?todas=1`, `/consent-templates/:kind` (cada cambio crea una versión nueva) | todos leen; Dirección crea versiones |
+| GET | `/patients/:id/consents` (firmados, pendientes y tutores que pueden firmar) · GET `/consents/:id/pdf` | Recepción, Dirección y el equipo tratante |
+| POST | `/patients/:id/consents/preview`, `/patients/:id/consents` (firma PNG en base64) | Recepción, Dirección y el equipo tratante actual |
+| POST | `/consents/:id/revoke` | Recepción y Dirección |

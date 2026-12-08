@@ -126,7 +126,7 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
 | 1 | Pacientes, tutores (menores), status global y por asignación, equipo tratante, agenda (horarios, bloqueos, citas sin empalmes), vistas por rol, recordatorios manuales | ✅ API y pantallas |
 | 2 | Capa clínica compartida, notas con plantilla (firma y adendas), cifrado de notas, flujo de compartición (D4) | ✅ API y pantallas |
 | 3 | Psiquiatría: recetas con folio, PDF y verificación por QR, medicamentos activos, estudios médicos con resultados y archivos cifrados | ✅ API y pantallas |
-| 4 | Pruebas psicométricas, evaluación psicológica, cartas de status y alta (D3), consentimientos con firma | |
+| 4 | Pruebas psicométricas, evaluación psicológica, cartas de status y alta (D3), consentimientos con firma | ✅ API y pantallas |
 | 5 | Cobros y caja, CFDI, videollamada Jitsi, recordatorios automáticos por WhatsApp y correo, tableros | |
 | 6 | Despliegue endurecido, respaldos probados, pentest, derechos ARCO | |
 
@@ -195,3 +195,29 @@ VM 1 (2 OCPU / 12 GB)                    VM 2 (2 OCPU / 12 GB)
   - El resumen del resultado se guarda cifrado. Los archivos (PDF, JPG o PNG, hasta 10 MB y 10 por estudio) se verifican por contenido, se guardan cifrados con su huella y son de solo inserción.
 - **Tras el alta o la baja (D11):** el psiquiatra conserva la lectura de recetas y estudios, pero no emite, no solicita y no cambia medicamentos.
 - **Bitácora:** queda registrado cada consulta, emisión, impresión y cancelación de recetas, cada impresión de solicitudes y cada descarga de archivos.
+
+## 8. Evaluación y documentos (Fase 4)
+- **Pruebas psicométricas:**
+  - **PHQ-9, GAD-7 y AUDIT** (dominio público) se aplican en pantalla y **se califican en el servidor**: el puntaje y la severidad no los captura nadie a mano.
+  - Las pruebas con derechos de autor (BDI-II, MMPI-2, WAIS…) **no se reproducen**. Se aplican en su protocolo oficial y aquí se registra el resultado («otra prueba»: puntaje, clasificación, subescalas, interpretación), con el protocolo escaneado adjunto.
+  - Las registra psicología o psiquiatría del equipo tratante actual. Las ve todo el equipo tratante y Dirección (D5); Recepción no.
+  - Si el reactivo 9 del PHQ-9 es mayor que 0, se marca **riesgo suicida** y se avisa a todo el equipo tratante. El aviso no lleva contenido clínico: solo invita a revisar.
+  - Un resultado no se edita ni se borra: se **anula con motivo** (quien lo aplicó o Dirección) y deja de contar en la gráfica de evolución.
+- **Informes de evaluación:**
+  - Mientras es borrador solo lo ve su autor. Para firmarlo necesita resultados, conclusiones y la **cédula** del autor.
+  - Al firmarse recibe folio `EVA-2026-00001`, se guarda una copia cifrada con huella SHA-256 y ya no cambia. El PDF siempre se genera de esa copia.
+- **Cartas (D3):**
+  - **Plantilla estándar** por tipo (constancia de asistencia, de tratamiento, carta de alta, otra) que edita Dirección. Se llena con **datos administrativos**: inicio de la atención, número de sesiones asistidas, última sesión, fecha de alta. Nunca con datos clínicos.
+  - **Recepción** la solicita para cualquier profesional que atienda o haya atendido al paciente. Un profesional solo pide las que él firmará.
+  - **El profesional firmante** la revisa, puede corregir el texto y la **aprueba**. Si queda algún «[sin dato]», no se puede aprobar. Al aprobarla recibe folio `CAR-…`, huella y **código QR** de verificación pública (`/verificar/carta/<código>`, con las iniciales del paciente).
+  - **Recepción** la imprime o envía y **registra la entrega**: medio y a quién.
+  - Una carta aprobada no se modifica. La cancela el firmante o Dirección, y la verificación pública la muestra como cancelada.
+  - Las cartas las ven Recepción, Dirección, quien la pidió y quien firma. El resto del equipo tratante no, porque pueden ir dirigidas a terceros.
+- **Consentimientos informados (D6):**
+  - Hay textos para tratamiento psicológico, tratamiento psiquiátrico, aviso de privacidad, teleconsulta y otro. Están **versionados**: un texto que ya se firmó nunca cambia, y editarlo crea la versión siguiente.
+  - Si el texto cambia mientras alguien firma, la firma se rechaza y hay que volver a mostrarlo.
+  - Firma el paciente o, **si es menor, un tutor autorizado** para firmar consentimientos. La base de datos también lo exige.
+  - La **firma autógrafa** se dibuja en pantalla o tableta. Se guarda como PNG cifrado junto con el texto exacto firmado y una huella del conjunto, y el PDF lleva la firma y quién la recabó.
+  - Se marcan como **pendientes** el aviso de privacidad y el consentimiento de cada disciplina que atiende hoy al paciente.
+  - Los recaban Recepción, Dirección o el equipo tratante actual. **Revocar** (con motivo) es de Recepción y Dirección, y el documento firmado se conserva.
+  - Los textos de ejemplo deben revisarse con el asesor legal de la clínica.

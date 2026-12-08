@@ -297,9 +297,9 @@ export function render(template: string, vars: Record<string, string | undefined
 
 const SELECT_LETTER = `
   SELECT l.*, concat_ws(' ', p.first_name, p.last_name, p.second_last_name) AS paciente,
-         coalesce(spp.display_name, su.full_name) AS firmante, rq.full_name AS solicitante, du.full_name AS entregada_por
+         coalesce(spp.display_name, su.full_name) AS firmante, coalesce(rpp.display_name, rq.full_name) AS solicitante, du.full_name AS entregada_por
     FROM letters l
     JOIN patients p ON p.id = l.patient_id
     JOIN users su ON su.id = l.signer_id LEFT JOIN professional_profiles spp ON spp.user_id = l.signer_id
-    JOIN users rq ON rq.id = l.requested_by
+    JOIN users rq ON rq.id = l.requested_by LEFT JOIN professional_profiles rpp ON rpp.user_id = l.requested_by
     LEFT JOIN users du ON du.id = l.delivered_by`;

@@ -56,7 +56,7 @@ export function newDoc(title: string) {
     info: { Title: title, Producer: 'Expediente clínico', Creator: 'Expediente clínico', CreationDate: new Date(0) } });
 }
 
-export function header(doc: PDFKit.PDFDocument, clinic: ClinicHeader, docTitle: string, folio: string, dateText: string) {
+export function header(doc: PDFKit.PDFDocument, clinic: ClinicHeader, docTitle: string, folio: string, dateText: string, folioPrefix = 'Folio ') {
   const w = doc.page.width - 2 * M;
   doc.fillColor(INK).font('Helvetica-Bold').fontSize(15).text(clinic.name, M, M, { width: w * 0.62 });
   doc.font('Helvetica').fontSize(8.5).fillColor(MUTED);
@@ -66,7 +66,7 @@ export function header(doc: PDFKit.PDFDocument, clinic: ClinicHeader, docTitle: 
   if (contact) doc.text(contact, { width: w * 0.62 });
   const leftBottom = doc.y;
   doc.font('Helvetica-Bold').fontSize(11).fillColor(ACCENT).text(docTitle, M + w * 0.62, M, { width: w * 0.38, align: 'right' });
-  doc.font('Helvetica-Bold').fontSize(10).fillColor(INK).text(`Folio ${folio}`, { width: w * 0.38, align: 'right' });
+  doc.font('Helvetica-Bold').fontSize(10).fillColor(INK).text(`${folioPrefix}${folio}`, { width: w * 0.38, align: 'right' });
   doc.font('Helvetica').fontSize(9).fillColor(MUTED).text(dateText, { width: w * 0.38, align: 'right' });
   const y = Math.max(leftBottom, doc.y) + 8;
   doc.moveTo(M, y).lineTo(M + w, y).lineWidth(1.2).strokeColor(ACCENT).stroke();

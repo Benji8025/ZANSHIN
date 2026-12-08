@@ -48,6 +48,9 @@ export const AUDIT_ACTION: Record<string, string> = {
   SHARE_REVOKED: 'Revocó acceso a notas',
   PRESCRIPTION_ISSUED: 'Emitió receta', PRESCRIPTION_PRINTED: 'Imprimió receta', PRESCRIPTION_CANCELLED: 'Canceló receta',
   STUDY_ORDER_PRINTED: 'Imprimió solicitud de estudio', CLINIC_UPDATED: 'Cambió datos de la clínica',
+  REPORT_SIGNED: 'Firmó informe de evaluación', REPORT_PRINTED: 'Imprimió informe de evaluación',
+  LETTER_APPROVED: 'Aprobó carta', LETTER_PRINTED: 'Imprimió carta', LETTER_CANCELLED: 'Canceló carta',
+  CONSENT_SIGNED: 'Recabó consentimiento firmado', CONSENT_PRINTED: 'Imprimió consentimiento', CONSENT_REVOKED: 'Revocó consentimiento',
 };
 
 export type Tone = 'slate' | 'green' | 'blue' | 'amber' | 'red' | 'violet';
@@ -154,4 +157,27 @@ export const STUDY_STATUS: Record<string, { label: string; tone: Tone }> = {
   SOLICITADO: { label: 'Pendiente de resultado', tone: 'amber' },
   CON_RESULTADO: { label: 'Con resultado', tone: 'green' },
   CANCELADO: { label: 'Cancelado', tone: 'slate' },
+};
+
+// --- Fase 4: evaluación y documentos -----------------------------------
+export const REPORT_FIELDS: { key: string; label: string; hint?: string; required?: boolean; rows?: number }[] = [
+  { key: 'motivo', label: 'Motivo de la evaluación', hint: 'Quién la solicita y para qué.' },
+  { key: 'antecedentes', label: 'Antecedentes relevantes' },
+  { key: 'instrumentos', label: 'Instrumentos y procedimientos', hint: 'Entrevistas, pruebas aplicadas y fechas.' },
+  { key: 'resultados', label: 'Resultados', required: true, rows: 6 },
+  { key: 'impresion', label: 'Impresión diagnóstica', hint: 'Con código CIE-10/CIE-11 o DSM-5-TR si aplica.' },
+  { key: 'conclusiones', label: 'Conclusiones', required: true, rows: 4 },
+  { key: 'recomendaciones', label: 'Recomendaciones', rows: 4 },
+];
+export const LETTER_KIND: Record<string, string> = {
+  CONSTANCIA_ASISTENCIA: 'Constancia de asistencia', CONSTANCIA_TRATAMIENTO: 'Constancia de tratamiento', CARTA_ALTA: 'Carta de alta', OTRA: 'Otra carta',
+};
+export const LETTER_STATUS: Record<string, { label: string; tone: Tone }> = {
+  SOLICITADA: { label: 'Por aprobar', tone: 'amber' }, APROBADA: { label: 'Lista para entregar', tone: 'blue' },
+  ENTREGADA: { label: 'Entregada', tone: 'green' }, RECHAZADA: { label: 'No aprobada', tone: 'slate' }, CANCELADA: { label: 'Cancelada', tone: 'red' },
+};
+export const DELIVERY_METHOD: Record<string, string> = { IMPRESA: 'Impresa, en mano', CORREO: 'Por correo electrónico', OTRO: 'Otro medio' };
+export const CONSENT_KIND: Record<string, string> = {
+  TRATAMIENTO_PSICOLOGICO: 'Tratamiento psicológico', TRATAMIENTO_PSIQUIATRICO: 'Tratamiento psiquiátrico',
+  AVISO_PRIVACIDAD: 'Aviso de privacidad', TELECONSULTA: 'Teleconsulta', OTRO: 'Otro',
 };
