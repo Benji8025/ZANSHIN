@@ -1,0 +1,8 @@
+[Unit]
+Description=Aviso por correo: falló %i
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/clinica/backup.env
+# ALERT_EMAIL y un MTA local (msmtp) configurados; ver docs/operacion.md
+ExecStart=/bin/sh -c 'journalctl -u %i -n 60 --no-pager | mail -s "[Clínica] Falló %i en $(hostname)" "$ALERT_EMAIL"'

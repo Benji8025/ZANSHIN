@@ -6,7 +6,7 @@ import type { Actor, RequestMeta } from '../common/actor';
 
 type Channel = 'WHATSAPP' | 'EMAIL';
 
-interface Recipient {
+export interface Recipient {
   kind: 'PACIENTE' | 'TUTOR';
   guardianId: string | null;
   name: string;
@@ -22,7 +22,7 @@ export class RemindersService {
    * Destinatarios válidos de una cita. Si el paciente es menor (D6), SOLO sus
    * tutores con "recibe recordatorios"; si es adulto, el propio paciente.
    */
-  private async recipients(db: Db, patientId: string): Promise<Recipient[]> {
+  async recipients(db: Db, patientId: string): Promise<Recipient[]> {
     const { rows: [p] } = await db.query(
       `SELECT trim(concat_ws(' ', coalesce(preferred_name, first_name), last_name)) AS name, phone, email,
               patient_is_minor(birth_date) AS minor FROM patients WHERE id = $1`, [patientId]);
@@ -41,7 +41,8 @@ export class RemindersService {
         `SELECT a.id, lower(a.period) AS start, a.status, a.modality, a.patient_id,
                 trim(concat_ws(' ', p.first_name, p.last_name)) AS paciente, coalesce(pp.display_name, u.full_name) AS profesional,
                 coalesce((SELECT jsonb_agg(jsonb_build_object('id', r.id, 'status', r.status, 'canal', r.channel,
-                            'destinatario', r.recipient_name, 'enviado', r.sent_at) ORDER BY r.created_at)
+                            'destinatario', r.recipient_name, 'enviado', r.sent_at, 'automatico', NOT r.is_manual,
+                            'intentos', r.attempts, 'error', r.last_error, 'leido', r.read_at, 'respondido', r.responded_at) ORDER BY r.created_at)
                             FROM reminders r WHERE r.appointment_id = a.id), '[]') AS recordatorios
            FROM appointments a JOIN patients p ON p.id = a.patient_id JOIN users u ON u.id = a.professional_id
            LEFT JOIN professional_profiles pp ON pp.user_id = a.professional_id

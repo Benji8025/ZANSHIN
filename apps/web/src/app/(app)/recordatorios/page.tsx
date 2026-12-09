@@ -1,23 +1,33 @@
 'use client';
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Mail, MessageCircle } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
-import { APPOINTMENT_STATUS, MODALITY, REMINDER_STATUS, fmtDateLong, capFirst, fmtTime, localDate } from '@/lib/labels';
+import { APPOINTMENT_STATUS, MODALITY, REMINDER_STATUS, fmtDateLong, fmtDateTime, capFirst, fmtTime, localDate } from '@/lib/labels';
 import { Alert, Badge, Button, Empty, Input, PageHeader, Spinner } from '@/components/ui';
+import { useSearchParams } from 'next/navigation';
+
+interface AutoSettings { enabled: boolean; hoursBefore: number; mode: 'simulado' | 'real' }
 
 interface Recipient { tipo: 'PACIENTE' | 'TUTOR'; tutorId: string | null; nombre: string; whatsapp: boolean; correo: boolean }
 interface Row {
   id: string; start: string; status: string; modality: string; paciente: string; profesional: string;
   destinatarios: Recipient[];
-  recordatorios: { id: string; status: string; canal: string; destinatario: string; enviado: string | null }[];
+  recordatorios: { id: string; status: string; canal: string; destinatario: string; enviado: string | null; automatico: boolean;
+    intentos: number; error: string | null; leido: string | null; respondido: string | null }[];
 }
 
 export default function RemindersPage() {
+  return <Suspense fallback={<Spinner />}><Reminders /></Suspense>;
+}
+
+function Reminders() {
   const qc = useQueryClient();
   const [date, setDate] = useState(() => localDate(new Date(Date.now() + 86400_000)));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const focus = useSearchParams().get('cita');
+  const auto = useQuery<AutoSettings>({ queryKey: ['reminder-settings'], queryFn: () => api('/reminders/settings') });
   const list = useQuery<Row[]>({ queryKey: ['reminders', date], queryFn: () => api('/reminders/pending', { query: { date } }) });
   const refresh = () => qc.invalidateQueries({ queryKey: ['reminders', date] });
 
@@ -43,6 +53,12 @@ export default function RemindersPage() {
     <>
       <PageHeader title="Recordatorios" subtitle={<span>{capFirst(fmtDateLong(`${date}T12:00:00`))}{list.data ? ` · ${pending} sin enviar` : ''}</span>}
         actions={<Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-44" aria-label="Fecha" />} />
+      {auto.data && <p className="mb-2 text-sm text-slate-700">
+        {auto.data.enabled
+          ? <>Los recordatorios automáticos están <strong>activos</strong>: salen solos {auto.data.hoursBefore} h antes de cada cita
+            {auto.data.mode === 'simulado' ? ' (modo de prueba: no salen a internet)' : ''}. Aquí solo atiende los que fallaron o no tuvieron respuesta.</>
+          : <>Los recordatorios automáticos están desactivados; Dirección puede activarlos en Configuración.</>}
+      </p>}
       <p className="mb-4 text-sm text-slate-600">
         Al pulsar WhatsApp o Correo se abre el mensaje ya redactado; solo hay que enviarlo. Después registra la respuesta del paciente:
         “Confirmó” confirma la cita y “Canceló” la cancela.
@@ -53,7 +69,7 @@ export default function RemindersPage() {
           {list.data.map((a) => {
             const last = a.recordatorios.at(-1);
             return (
-              <li key={a.id} className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs">
+              <li key={a.id} className={`rounded-lg border bg-white p-4 shadow-xs ${focus === a.id ? 'border-teal-500 ring-2 ring-teal-200' : 'border-slate-200'}`}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <p className="font-medium">{fmtTime(a.start)} · {a.paciente}</p>
@@ -64,6 +80,16 @@ export default function RemindersPage() {
                     {last && <Badge tone={REMINDER_STATUS[last.status].tone}>Recordatorio: {REMINDER_STATUS[last.status].label}</Badge>}
                   </div>
                 </div>
+                {a.recordatorios.length > 0 && <ul className="mt-2 space-y-1 text-xs text-slate-600">
+                  {a.recordatorios.map((r) => (
+                    <li key={r.id}>
+                      {r.automatico ? 'Automático' : 'Manual'} · {r.canal === 'WHATSAPP' ? 'WhatsApp' : 'Correo'} a {r.destinatario}
+                      {r.enviado ? `, enviado ${fmtDateTime(r.enviado)}` : ''}{r.leido ? ', leído' : ''}: {REMINDER_STATUS[r.status].label}
+                      {r.automatico && r.intentos > 1 ? ` · ${r.intentos} intentos` : ''}
+                      {r.error && (r.status === 'FALLIDO' || r.status === 'PENDIENTE') && <span className="text-red-700"> · {r.error}</span>}
+                    </li>
+                  ))}
+                </ul>}
                 <div className="mt-3 space-y-2">
                   {!a.destinatarios.length && <Alert tone="amber">El paciente es menor y no tiene tutores que reciban recordatorios.</Alert>}
                   {a.destinatarios.map((d) => (

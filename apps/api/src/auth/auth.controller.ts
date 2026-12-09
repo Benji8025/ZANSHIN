@@ -3,7 +3,7 @@ import { Throttle } from '@nestjs/throttler';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { AuthService, SessionResult } from './auth.service';
-import { SESSION_COOKIE } from './session.guard';
+import { sessionCookieName } from './session.guard';
 import { AllowPendingMfa, AllowPendingPasswordChange, Public } from '../policy/policy.decorators';
 import { CurrentActor, Meta } from '../common/request-meta';
 import type { Actor, RequestMeta } from '../common/actor';
@@ -24,7 +24,7 @@ export class AuthController {
   constructor(private readonly auth: AuthService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
 
   private setCookie(res: FastifyReply, s: SessionResult) {
-    res.setCookie(SESSION_COOKIE, s.token, {
+    res.setCookie(sessionCookieName(this.config.COOKIE_SECURE), s.token, {
       httpOnly: true, secure: this.config.COOKIE_SECURE, sameSite: 'strict', path: '/', expires: s.expiresAt,
     });
   }
@@ -87,7 +87,7 @@ export class AuthController {
   @HttpCode(200)
   async logout(@CurrentActor() actor: Actor, @Meta() meta: RequestMeta, @Res({ passthrough: true }) res: FastifyReply) {
     await this.auth.logout(actor, meta);
-    res.clearCookie(SESSION_COOKIE, { path: '/' });
+    res.clearCookie(sessionCookieName(this.config.COOKIE_SECURE), { path: '/', secure: this.config.COOKIE_SECURE });
     return { ok: true };
   }
 

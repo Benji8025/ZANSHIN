@@ -8,15 +8,18 @@ import { AppConfig } from './config';
 import { AppExceptionFilter } from './common/pg-exception.filter';
 import { STUDY_FILE_ROUTE } from './psychiatry/psychiatry.controller';
 import { PSYCHOMETRIC_FILE_ROUTE } from './evaluation/evaluation.controller';
+import { INVOICE_REGISTER_ROUTE } from './invoicing/invoicing.controller';
 
 export async function createApp(config: AppConfig): Promise<NestFastifyApplication> {
   const adapter = new FastifyAdapter({ trustProxy: true, bodyLimit: 1_000_000, genReqId: () => randomUUID() });
   // Cuerpo pequeño en todas las rutas salvo la subida de resultados de estudios (10 MB en base64).
   adapter.getInstance().addHook('onRoute', (route) => {
     if ((route.url === STUDY_FILE_ROUTE || route.url === PSYCHOMETRIC_FILE_ROUTE) && route.method === 'POST') route.bodyLimit = 14_500_000;
+    if (route.url === INVOICE_REGISTER_ROUTE && route.method === 'POST') route.bodyLimit = 9_500_000;   // XML + PDF del SAT
   });
   const app = await NestFactory.create<NestFastifyApplication>(AppModule.forRoot(config), adapter, {
     logger: process.env.NODE_ENV === 'test' ? false : ['error', 'warn', 'log'],
+    rawBody: true,   // la firma de los webhooks de WhatsApp se calcula sobre el cuerpo exacto
   });
   await app.register(fastifyCookie);
   app.useGlobalFilters(new AppExceptionFilter());

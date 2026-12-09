@@ -5,3 +5,4 @@ dist/
 coverage/
 .next/
 *.tsbuildinfo
+deploy/.env.prod

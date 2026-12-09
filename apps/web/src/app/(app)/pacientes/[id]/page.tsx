@@ -10,13 +10,15 @@ import { useProfessionals, professionalName } from '@/lib/queries';
 import { APPOINTMENT_STATUS, ASSIGNMENT_STATUS, DISCIPLINE, MODALITY, PATIENT_STATUS, age, fmtDate, fmtDateTime, fullName } from '@/lib/labels';
 import { Alert, Badge, Button, Card, Empty, Field, Input, Modal, Select, Spinner } from '@/components/ui';
 import { GuardianFields, PatientFields, emptyGuardian, guardianBody, patientBody, type PatientDraft } from '@/components/patient-form';
-import { NewAppointmentModal, type Appointment } from '@/components/appointment-modals';
+import { AppointmentModal, NewAppointmentModal, type Appointment } from '@/components/appointment-modals';
 import { ClinicalSummary } from '@/components/clinical-summary';
 import { ClinicalNotes } from '@/components/clinical-notes';
 import { MedicationSection } from '@/components/medication';
 import { StudiesSection } from '@/components/studies';
 import { EvaluationSection } from '@/components/evaluation';
 import { DocumentsSection } from '@/components/documents';
+import { AccountSection } from '@/components/billing';
+import { InvoicingSection } from '@/components/invoicing';
 import { cx } from '@/components/ui';
 
 interface Guardian { id: string; full_name: string; relationship: string; phone: string | null; email: string | null;
@@ -28,6 +30,7 @@ interface Patient {
   phone: string | null; email: string | null; address: string | null; emergency_contact_name: string | null;
   emergency_contact_phone: string | null; preferred_channel: string; admin_notes: string | null; global_status: string;
   acceso: 'EDICION' | 'SOLO_LECTURA'; equipo_tratante: Assignment[]; tutores: Guardian[];
+  no_automatic_messages: boolean; blocked_at: string | null; retain_until: string | null;
 }
 
 const SEX: Record<string, string> = { F: 'Femenino', M: 'Masculino', X: 'Otro / no binario' };
@@ -48,7 +51,8 @@ export default function PatientPage() {
       { id: 'medicacion', label: can('prescriptions:read') ? 'Medicación y recetas' : 'Medicación' }] : []),
     ...(can('medical_studies:read') ? [{ id: 'estudios', label: 'Estudios' }] : []),
     ...(can('psychometrics:read') ? [{ id: 'evaluacion', label: 'Evaluación' }] : []),
-    ...(can('letters:draft', 'consents:read') ? [{ id: 'documentos', label: 'Documentos' }] : [])];
+    ...(can('letters:draft', 'consents:read') ? [{ id: 'documentos', label: 'Documentos' }] : []),
+    ...(can('payments:manage') ? [{ id: 'cuenta', label: 'Cuenta' }] : [])];
   const section = sections.some((x) => x.id === params.get('seccion')) ? params.get('seccion')! : 'datos';
   const goTo = (s: string) => router.replace(`/pacientes/${id}${s === 'datos' ? '' : `?seccion=${s}`}`, { scroll: false });
   const [modal, setModal] = useState<null | 'status' | 'edit' | 'guardian' | 'assign' | 'appointment' | { assignment: Assignment }>(null);
@@ -58,7 +62,8 @@ export default function PatientPage() {
   if (patient.isLoading) return <Spinner />;
   if (patient.error || !patient.data) return <Alert>{patient.error ? errorText(patient.error) : 'Paciente no encontrado'}</Alert>;
   const p = patient.data;
-  const readOnly = p.acceso === 'SOLO_LECTURA';
+  const blocked = !!p.blocked_at;
+  const readOnly = p.acceso === 'SOLO_LECTURA' || blocked;
   const years = age(p.birth_date);
   const st = PATIENT_STATUS[p.global_status];
 
@@ -73,6 +78,7 @@ export default function PatientPage() {
             {years !== null && <span>{years} años</span>}
             {p.es_menor && <Badge tone="amber">Menor de edad</Badge>}
             {p.preferred_name && <span>· Prefiere “{p.preferred_name}”</span>}
+            {p.no_automatic_messages && <Badge tone="slate">Sin mensajes automáticos (oposición ARCO)</Badge>}
           </div>
         </div>
         {!readOnly && (
@@ -83,7 +89,12 @@ export default function PatientPage() {
           </div>
         )}
       </div>
-      {readOnly && (
+      {blocked && (
+        <div className="mb-4"><Alert><Lock className="mr-1 inline size-4" />
+          Expediente <b>bloqueado</b> por una solicitud de cancelación (ARCO) el {new Date(p.blocked_at!).toLocaleDateString('es-MX')}. Solo Dirección lo ve;
+          no se modifica ni se agenda. Se conserva hasta el {new Date(`${p.retain_until}T12:00:00`).toLocaleDateString('es-MX')} (NOM-004) y después puede suprimirse.</Alert></div>
+      )}
+      {readOnly && !blocked && (
         <div className="mb-4"><Alert tone="blue"><Lock className="mr-1 inline size-4" />
           Este paciente fue dado de alta o de baja contigo: puedes consultar su expediente, pero no modificarlo.</Alert></div>
       )}
@@ -103,6 +114,7 @@ export default function PatientPage() {
       {section === 'medicacion' && <MedicationSection patientId={p.id} />}
       {section === 'estudios' && <StudiesSection patientId={p.id} />}
       {section === 'evaluacion' && <EvaluationSection patientId={p.id} />}
+      {section === 'cuenta' && <><AccountSection patientId={p.id} /><div className="mt-8"><InvoicingSection patientId={p.id} /></div></>}
       {section === 'documentos' && <DocumentsSection patientId={p.id} team={p.equipo_tratante} readOnly={readOnly} />}
 
       {section === 'datos' && <div className="grid gap-4 lg:grid-cols-3">
@@ -189,13 +201,15 @@ function UpcomingAppointments({ patientId }: { patientId: string }) {
   const to = new Date(Date.now() + 31 * 86400_000).toISOString();
   const q = useQuery<Appointment[]>({ queryKey: ['patient-appointments', patientId],
     queryFn: () => api('/appointments', { query: { patientId, from, to } }) });
+  const [open, setOpen] = useState<Appointment | null>(null);
   return (
     <Card title="Citas (último mes y próximo mes)">
+      <AppointmentModal appointment={open} onClose={() => setOpen(null)} onChanged={() => q.refetch()} />
       {q.isLoading ? <Spinner /> : !q.data?.length ? <p className="text-sm text-slate-500">Sin citas en este periodo.</p> : (
         <ul className="divide-y divide-slate-100 text-sm">
           {q.data.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <span><span className="font-medium">{fmtDateTime(a.start)}</span> · {a.profesional} · {a.servicio} · {MODALITY[a.modality]}</span>
+              <button type="button" className="text-left hover:text-teal-800 hover:underline" onClick={() => setOpen(a)}><span className="font-medium">{fmtDateTime(a.start)}</span> · {a.profesional} · {a.servicio} · {MODALITY[a.modality]}</button>
               <Badge tone={APPOINTMENT_STATUS[a.status].tone}>{APPOINTMENT_STATUS[a.status].label}</Badge>
             </li>
           ))}

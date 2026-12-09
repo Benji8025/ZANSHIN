@@ -1,0 +1,19 @@
+[Unit]
+Description=Respaldo cifrado de la base de datos de la clínica
+Wants=network-online.target
+After=network-online.target
+OnFailure=clinica-alerta@%n.service
+
+[Service]
+Type=oneshot
+User=clinica-backup
+EnvironmentFile=/etc/clinica/backup.env
+ExecStart=/opt/clinica/ops/backup/backup.sh
+Nice=10
+IOSchedulingClass=idle
+# Aislamiento
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/backups/clinica

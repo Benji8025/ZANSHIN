@@ -6,9 +6,11 @@ import { api, errorText } from '@/lib/api';
 import { useCan, useMe } from '@/lib/session';
 import { useProfessionals, useRooms, useServiceTypes, professionalName } from '@/lib/queries';
 import { BLOCK_KIND, CONSENT_KIND, DISCIPLINE, LETTER_KIND, WEEKDAYS, fmtDateTime, toLocalInput } from '@/lib/labels';
+import { InvoicingSettings } from '@/components/invoicing';
+import { money } from '@/components/billing';
 import { Alert, Badge, Button, Card, Checkbox, Empty, Field, Input, PageHeader, Select, Spinner, Table, Textarea, cx } from '@/components/ui';
 
-type Tab = 'horarios' | 'clinica' | 'consultorios' | 'servicios' | 'mensajes' | 'cartas' | 'consentimientos';
+type Tab = 'horarios' | 'clinica' | 'consultorios' | 'servicios' | 'facturacion' | 'mensajes' | 'cartas' | 'consentimientos';
 
 export default function SettingsPage() {
   const can = useCan();
@@ -17,6 +19,7 @@ export default function SettingsPage() {
     { id: 'clinica', label: 'Datos de la clínica', show: can('settings:manage') },
     { id: 'consultorios', label: 'Consultorios', show: can('catalogs:manage') },
     { id: 'servicios', label: 'Servicios', show: can('catalogs:manage') },
+    { id: 'facturacion', label: 'Facturación', show: can('settings:manage') },
     { id: 'mensajes', label: 'Mensajes', show: can('templates:manage') },
     { id: 'cartas', label: 'Plantillas de cartas', show: can('templates:manage') },
     { id: 'consentimientos', label: 'Consentimientos', show: can('templates:manage') },
@@ -37,8 +40,9 @@ export default function SettingsPage() {
       {tab === 'horarios' && <Schedules />}
       {tab === 'clinica' && <ClinicData />}
       {tab === 'consultorios' && <Rooms />}
-      {tab === 'servicios' && <Services />}
-      {tab === 'mensajes' && <Templates />}
+      {tab === 'servicios' && <><Services />{can('settings:manage') && <div className="mt-4"><BillingSettings /></div>}</>}
+      {tab === 'facturacion' && <InvoicingSettings />}
+      {tab === 'mensajes' && <>{can('settings:manage') && <div className="mb-4"><AutoReminderSettings /></div>}<Templates /></>}
       {tab === 'cartas' && <LetterTemplates />}
       {tab === 'consentimientos' && <ConsentTemplates />}
     </>
@@ -268,12 +272,120 @@ function Services() {
             <td className="px-3 py-2">{s.name}{s.is_first_visit && <span className="ml-2"><Badge tone="amber">1ª vez</Badge></span>}</td>
             <td className="px-3 py-2">{DISCIPLINE[s.discipline]}</td>
             <td className="px-3 py-2">{s.duration_minutes} min</td>
-            <td className="px-3 py-2">{s.price_mxn ? `$${Number(s.price_mxn).toLocaleString('es-MX')}` : '—'}</td>
+            <td className="px-3 py-2"><PriceCell id={s.id} price={s.price_mxn} onSaved={refresh} onError={setError} /></td>
             <td className="px-3 py-2"><Checkbox label="" checked={s.active} onChange={async (active) => {
               try { await api(`/service-types/${s.id}`, { method: 'PATCH', body: { active } }); refresh(); } catch (err) { setError(errorText(err)); } }} /></td>
           </tr>
         ))}
       </Table>
+    </Card>
+  );
+}
+
+/** Precio editable en línea: es el que se carga al marcar «Asistió». Cambiarlo no altera cargos ya hechos. */
+function PriceCell({ id, price, onSaved, onError }: { id: string; price: string | null; onSaved: () => void; onError: (e: string) => void }) {
+  const [v, setV] = useState(price ? String(Number(price)) : '');
+  useEffect(() => setV(price ? String(Number(price)) : ''), [price]);
+  async function save() {
+    const next = v === '' ? null : Number(v);
+    if (next === (price === null ? null : Number(price))) return;
+    try { await api(`/service-types/${id}`, { method: 'PATCH', body: { priceMxn: next } }); onSaved(); } catch (err) { onError(errorText(err)); }
+  }
+  return (
+    <div className="relative w-32">
+      <span className="pointer-events-none absolute inset-y-0 left-2 flex items-center text-xs text-slate-500">$</span>
+      <Input aria-label="Precio" type="number" min={0} step="0.01" className="pl-5 tabular-nums" placeholder="Sin precio" value={v}
+        onChange={(e) => setV(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
+    </div>
+  );
+}
+
+function BillingSettings() {
+  const q = useQuery<{ noShowFeePct: number; depositPct: number; paymentInstructions: string; cancelNoticeHours: number }>({ queryKey: ['billing-settings'], queryFn: () => api('/billing/settings') });
+  const [draft, setDraft] = useState<{ pct: string; deposit: string; instructions: string; notice: string } | null>(null);
+  const [msg, setMsg] = useState<{ tone: 'red' | 'green'; text: string } | null>(null);
+  if (!q.data) return null;
+  const d = draft ?? { pct: String(q.data.noShowFeePct), deposit: String(q.data.depositPct), instructions: q.data.paymentInstructions, notice: String(q.data.cancelNoticeHours) };
+  const set = (k: Partial<typeof d>) => setDraft({ ...d, ...k });
+  const value = d.pct;
+  return (
+    <Card title="Cobros">
+      <form className="space-y-4" onSubmit={async (e) => {
+        e.preventDefault(); setMsg(null);
+        try {
+          await api('/billing/settings', { method: 'PUT', body: { noShowFeePct: Number(d.pct), depositPct: Number(d.deposit), paymentInstructions: d.instructions, cancelNoticeHours: Number(d.notice) } });
+          await q.refetch(); setDraft(null);
+          setMsg({ tone: 'green', text: 'Guardado. Aplica a las citas e inasistencias de ahora en adelante.' });
+        } catch (err) { setMsg({ tone: 'red', text: errorText(err) }); } }}>
+        <div className="flex flex-wrap items-end gap-3">
+          <Field label="Cargo por inasistencia (% del precio del servicio)"
+            hint="0 = no se cobra. 100 = la sesión completa. 150 = la sesión más 50 % de multa. Se carga al marcar la cita como «No asistió».">
+            <Input type="number" min={0} max={200} step={5} className="w-32" value={value} onChange={(e) => set({ pct: e.target.value })} />
+          </Field>
+          {Number(value) > 0 && <p className="pb-2 text-sm text-slate-600">Ejemplo: una sesión de $1,000 sin asistir genera un cargo de
+            {' '}{money(Math.round(1000 * Number(value)) / 100)}{Number(value) > 100 ? ` (sesión + ${Number(value) - 100} % de multa)` : ''}.</p>}
+        </div>
+        <Field label="Anticipo al confirmar (% del precio del servicio)"
+          hint="Se pide al paciente al confirmar su cita. 0 = no se pide. No aplica si un paquete cubre la sesión.">
+          <Input type="number" min={0} max={100} step={5} className="w-32" value={d.deposit} onChange={(e) => set({ deposit: e.target.value })} />
+        </Field>
+        <Field label="Aviso mínimo para cancelar (horas)"
+          hint="Si el paciente cancela con al menos este aviso, el anticipo se abona a su siguiente cita. Con menos aviso se retiene solo el anticipo como multa, salvo urgencia o emergencia (a valoración de Recepción y Dirección). Si no asiste, se aplica al cargo de inasistencia.">
+          <Input type="number" min={0} max={168} step={1} className="w-32" value={d.notice} onChange={(e) => set({ notice: e.target.value })} />
+        </Field>
+        <Field label="Datos para pagar el anticipo" hint="Aparecen en la página de confirmación del paciente y en el mensaje que copia Recepción. Por ejemplo: banco, CLABE y titular, o liga de pago con tarjeta.">
+          <Textarea value={d.instructions} maxLength={1000} rows={3} onChange={(e) => set({ instructions: e.target.value })} />
+        </Field>
+        <Button>Guardar</Button>
+      </form>
+      {msg && <div className="mt-3"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
+    </Card>
+  );
+}
+
+interface AutoSettings { enabled: boolean; hoursBefore: number; mode: 'simulado' | 'real'; channels: { WHATSAPP: boolean; EMAIL: boolean } }
+
+function AutoReminderSettings() {
+  const q = useQuery<AutoSettings>({ queryKey: ['reminder-settings'], queryFn: () => api('/reminders/settings') });
+  const [draft, setDraft] = useState<{ enabled: boolean; hours: string } | null>(null);
+  const [msg, setMsg] = useState<{ tone: 'red' | 'green'; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (!q.data) return null;
+  const d = draft ?? { enabled: q.data.enabled, hours: String(q.data.hoursBefore) };
+  const ch = q.data.channels;
+  async function runNow() {
+    setBusy(true); setMsg(null);
+    try {
+      const r = await api<{ queued: number; sent: number; failed: number }>('/reminders/run', { method: 'POST' });
+      setMsg({ tone: 'green', text: `Listo: ${r.queued} nuevos en cola, ${r.sent} enviados, ${r.failed} fallidos.` });
+    } catch (e) { setMsg({ tone: 'red', text: errorText(e) }); } finally { setBusy(false); }
+  }
+  return (
+    <Card title="Recordatorios automáticos">
+      <p className="mb-3 text-sm text-slate-600">
+        El sistema manda un recordatorio por WhatsApp o correo (según el canal preferido del paciente; a los menores, a sus tutores)
+        con un enlace para confirmar o avisar que no podrá asistir. Si Recepción ya mandó uno a mano, no se repite.
+      </p>
+      <p className="mb-3 text-sm text-slate-700">
+        Canales en el servidor: WhatsApp {ch.WHATSAPP ? '✓' : '✗'} · Correo {ch.EMAIL ? '✓' : '✗'}
+        {q.data.mode === 'simulado' && <> · <strong>Modo de prueba</strong>: los mensajes no salen a internet.</>}
+      </p>
+      <form className="flex flex-wrap items-end gap-4" onSubmit={async (e) => {
+        e.preventDefault(); setMsg(null); setBusy(true);
+        try { await api('/reminders/settings', { method: 'PUT', body: { enabled: d.enabled, hoursBefore: Number(d.hours) } }); await q.refetch(); setDraft(null);
+          setMsg({ tone: 'green', text: d.enabled ? 'Guardado. Los recordatorios saldrán solos.' : 'Guardado. Los recordatorios automáticos quedaron desactivados.' }); }
+        catch (err) { setMsg({ tone: 'red', text: errorText(err) }); } finally { setBusy(false); } }}>
+        <label className="flex items-center gap-2 pb-2 text-sm">
+          <input type="checkbox" className="size-4 accent-teal-700" checked={d.enabled} onChange={(e) => setDraft({ ...d, enabled: e.target.checked })} />
+          Activar
+        </label>
+        <Field label="Horas antes de la cita" hint="Entre 2 y 72.">
+          <Input type="number" min={2} max={72} className="w-28" value={d.hours} onChange={(e) => setDraft({ ...d, hours: e.target.value })} />
+        </Field>
+        <Button loading={busy}>Guardar</Button>
+        {q.data.enabled && <Button type="button" variant="secondary" disabled={busy} onClick={runNow}>Revisar y enviar ahora</Button>}
+      </form>
+      {msg && <div className="mt-3"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
     </Card>
   );
 }
@@ -285,7 +397,7 @@ function Templates() {
   return (
     <div className="space-y-4">
       <Alert tone="blue">
-        Variables disponibles: {'{{destinatario}} {{paciente}} {{profesional}} {{fecha}} {{hora}} {{modalidad}} {{clinica}}'}.
+        Variables disponibles: {'{{destinatario}} {{paciente}} {{profesional}} {{fecha}} {{hora}} {{modalidad}} {{clinica}} {{enlace_confirmacion}}'}. El enlace solo se llena en los recordatorios automáticos; si no lo pones, se agrega al final.
         No incluyas información clínica en los mensajes.
       </Alert>
       {templates.isLoading ? <Spinner /> : templates.data?.map((t) => (

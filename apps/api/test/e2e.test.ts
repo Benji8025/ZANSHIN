@@ -259,3 +259,32 @@ describe('bitácora de auditoría', () => {
     expect(body.items.every((i: any) => i.action === 'USER_CREATED')).toBe(true);
   });
 });
+
+describe('cookie de sesión con HTTPS', () => {
+  it('lleva el prefijo __Host- y solo esa cookie abre sesión', async () => {
+    const secure = await createApp(loadConfig({
+      DATABASE_URL: dbUrl('clinica_app', 'e2e-app-pw'),
+      MASTER_KEY_V1: randomBytes(32).toString('base64'),
+      COOKIE_SECURE: 'true',
+    }));
+    await secure.init();
+    const http = secure.getHttpAdapter().getInstance();
+    await http.ready();
+    try {
+      const login = await http.inject({ method: 'POST', url: '/auth/login', headers: { 'x-forwarded-for': '10.9.9.9' },
+        payload: { email: 'director@clinica.mx', password: director.password } });
+      expect(login.statusCode).toBe(200);
+      const set = [login.headers['set-cookie']].flat().find((c) => c?.startsWith('__Host-clinica_sid='))!;
+      expect(set).toMatch(/; Path=\//);
+      expect(set).toMatch(/; Secure/);
+      expect(set).toMatch(/; HttpOnly/);
+      expect(set).not.toMatch(/Domain=/i);
+      const token = set.split(';')[0].split('=')[1];
+      // Con la cookie correcta hay sesión (/auth/me se permite aun sin MFA); con el nombre sin prefijo, no (401).
+      expect((await http.inject({ method: 'GET', url: '/auth/me', headers: { cookie: `__Host-clinica_sid=${token}` } })).statusCode).toBe(200);
+      expect((await http.inject({ method: 'GET', url: '/auth/me', headers: { cookie: `clinica_sid=${token}` } })).statusCode).toBe(401);
+    } finally {
+      await secure.close();
+    }
+  });
+});

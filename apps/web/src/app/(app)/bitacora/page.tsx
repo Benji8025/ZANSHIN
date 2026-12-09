@@ -14,7 +14,7 @@ interface Entry {
 }
 const ENTITY: Record<string, string> = {
   patient: 'Paciente', patients: 'Paciente', user: 'Usuario', users: 'Usuario', user_roles: 'Roles', professional_profiles: 'Perfil profesional',
-  care_assignments: 'Equipo tratante', patient_guardians: 'Tutor', appointments: 'Cita', reminders: 'Recordatorio',
+  care_assignments: 'Equipo tratante', patient_guardians: 'Tutor', appointments: 'Cita', reminders: 'Recordatorio', reminder: 'Recordatorio', invoice: 'Factura', invoices: 'Factura', tax_profile: 'Datos fiscales', patient_tax_profiles: 'Datos fiscales',
   work_schedules: 'Horario', schedule_blocks: 'Bloqueo', rooms: 'Consultorio', service_types: 'Servicio', message_templates: 'Plantilla',
   audit_log: 'Bitácora', session: 'Sesión',
   clinical_summary: 'Ficha clínica', clinical_summaries: 'Ficha clínica', diagnoses: 'Diagnóstico', clinical_note: 'Nota de sesión',
@@ -24,10 +24,12 @@ const ENTITY: Record<string, string> = {
   psychometric_results: 'Prueba psicométrica', psychometric_files: 'Archivo de prueba', psychometric_file: 'Archivo de prueba',
   evaluation_report: 'Informe de evaluación', evaluation_reports: 'Informe de evaluación', letter: 'Carta', letters: 'Carta',
   letter_templates: 'Plantilla de carta', consent: 'Consentimiento', consents: 'Consentimiento', consent_templates: 'Texto de consentimiento',
+  account: 'Estado de cuenta', charge: 'Cargo', charges: 'Cargo', payment: 'Pago', payments: 'Pago', package: 'Paquete',
+  patient_packages: 'Paquete', cash_session: 'Caja', cash_sessions: 'Caja',
 };
 const BASIS: Record<string, string> = {
   DIRECCION: 'Dirección', RECEPCION: 'Recepción', EQUIPO_TRATANTE: 'Equipo tratante', EQUIPO_TRATANTE_ANTERIOR: 'Equipo tratante anterior',
-  AUTOR: 'Autor del documento', SOLICITANTE: 'Quien solicitó la carta',
+  AUTOR: 'Autor del documento', SOLICITANTE: 'Quien solicitó la carta', CAJA: 'Caja (cobros)',
 };
 /** «CONCESION:<id>» → texto legible; el id completo queda en el título para rastrearlo. */
 const basisLabel = (b: string) => (b.startsWith('CONCESION:') ? 'Notas compartidas (aprobado)' : BASIS[b] ?? b);

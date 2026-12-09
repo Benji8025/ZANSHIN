@@ -84,7 +84,15 @@ export const PERMISSIONS = {
   // Cobros y facturación
   'payments:manage': [D, R],
   'invoices:issue': [D, R],
+  'invoices:global': [D, R],                  // Recepción prepara y registra la global; Dirección supervisa
   'finance:reports': [D],
+
+  // Honorarios: Dirección define porcentajes y ve todo; cada profesional ve lo suyo
+  'fees:manage': [D],
+  'fees:read_own': [P, M],
+  /** Derechos ARCO: Recepción registra solicitudes; Dirección responde y las hace efectivas. */
+  'arco:register': [D, R],
+  'arco:resolve': [D],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

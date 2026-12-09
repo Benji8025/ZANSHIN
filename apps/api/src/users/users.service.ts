@@ -75,7 +75,7 @@ export class UsersService {
 
   list(actor: Actor, meta: RequestMeta) {
     return this.db.asActor(actor, meta, async (db) =>
-      (await db.query(`${SELECT_USERS} GROUP BY u.id, p.*, c.mfa_enabled, c.locked_until ORDER BY u.full_name`)).rows);
+      (await db.query(`${SELECT_USERS} WHERE NOT u.is_system GROUP BY u.id, p.*, c.mfa_enabled, c.locked_until ORDER BY u.full_name`)).rows);
   }
 
   /** Directorio mínimo para todo el personal (agenda, asignaciones). */
@@ -92,7 +92,7 @@ export class UsersService {
 
   private async getOne(db: Db, id: string) {
     const { rows: [u] } = await db.query(
-      `${SELECT_USERS} WHERE u.id = $1 GROUP BY u.id, p.*, c.mfa_enabled, c.locked_until`, [id]);
+      `${SELECT_USERS} WHERE u.id = $1 AND NOT u.is_system GROUP BY u.id, p.*, c.mfa_enabled, c.locked_until`, [id]);
     if (!u) throw new NotFoundException('Usuario no encontrado');
     return u;
   }

@@ -1,7 +1,7 @@
 'use client';
 import { forwardRef, useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode,
   type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
-import { Loader2, X } from 'lucide-react';
+import { Flag, Loader2, X } from 'lucide-react';
 import type { Tone } from '@/lib/labels';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
@@ -130,6 +130,15 @@ export function Modal({ open, onClose, title, children, footer, wide }:
         {footer && <footer className="flex justify-end gap-2 border-t border-slate-100 px-5 py-3">{footer}</footer>}
       </div>
     </div>
+  );
+}
+
+/** Marca de pendiente: algo que la clínica debe revisar con su contador antes de darlo por bueno (ver docs/pendientes.md). */
+export function ReviewMark({ note, who = 'el contador' }: { note: string; who?: string }) {
+  return (
+    <span title={note} className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 align-middle text-xs font-medium text-violet-800 ring-1 ring-inset ring-violet-200">
+      <Flag className="size-3" aria-hidden />Por revisar con {who}<span className="sr-only">: {note}</span>
+    </span>
   );
 }
 

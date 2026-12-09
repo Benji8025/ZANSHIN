@@ -1,0 +1,69 @@
+# Caddy: TLS automático (Let's Encrypt), cabeceras de seguridad y reparto entre web y api.
+{
+	email {$ACME_EMAIL}
+	servers {
+		# Tiempo máximo para recibir el cuerpo de una petición (subidas lentas incluidas)
+		timeouts {
+			read_body 60s
+			read_header 10s
+			idle 2m
+		}
+	}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+		-Via
+	}
+
+	# Tope de tamaño: 15 MB cubre los resultados de estudios (10 MB en base64); la API aplica topes por ruta.
+	request_body {
+		max_size 15MB
+	}
+
+	# La API se sirve bajo /api en el mismo origen (cookie SameSite=Strict sin CORS).
+	handle_path /api/* {
+		reverse_proxy api:4000 {
+			header_up -X-Forwarded-Host
+		}
+	}
+
+	# Archivos estáticos con hash en el nombre: se pueden guardar en caché.
+	handle /_next/static/* {
+		reverse_proxy web:3000
+	}
+
+	# Páginas: sin caché en el navegador ni en proxies intermedios (computadoras compartidas en recepción).
+	handle {
+		reverse_proxy web:3000 {
+			header_down Cache-Control "no-store"
+			header_down -X-Nextjs-Cache
+			header_down -X-Nextjs-Prerender
+			header_down -X-Nextjs-Stale-Time
+		}
+	}
+
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				# Los enlaces de confirmación, sala y verificación llevan un token en la ruta: no guardarlo en bitácoras.
+				request>uri regexp "^/(confirmar|sala|verificar/carta|verificar|api/public/[a-z]+)/[^/?]+" "/${1}/[oculto]"
+				request>headers>Cookie delete
+				request>headers>Authorization delete
+				resp_headers>Set-Cookie delete
+				request>remote_ip ip_mask {
+					ipv4 24
+					ipv6 48
+				}
+			}
+		}
+	}
+}

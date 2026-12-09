@@ -41,9 +41,11 @@ export const APPOINTMENT_SELECT = `
          patient_is_minor(p.birth_date) AS paciente_menor, p.phone AS paciente_telefono,
          a.professional_id, coalesce(pp.display_name, u.full_name) AS profesional, pp.discipline AS disciplina,
          pp.calendar_color AS color, a.service_type_id, st.name AS servicio, a.room_id, r.name AS consultorio,
-         a.admin_notes, a.cancel_reason, a.video_room,
+         a.admin_notes, a.cancel_reason, a.video_room IS NOT NULL AS video_sala, a.video_guest_hash IS NOT NULL AS video_enlace,
          (SELECT jsonb_build_object('status', rm.status, 'enviado', rm.sent_at, 'canal', rm.channel)
-            FROM reminders rm WHERE rm.appointment_id = a.id ORDER BY rm.created_at DESC LIMIT 1) AS ultimo_recordatorio
+            FROM reminders rm WHERE rm.appointment_id = a.id ORDER BY rm.created_at DESC LIMIT 1) AS ultimo_recordatorio,
+         CASE WHEN app_is_front_desk() THEN (SELECT jsonb_build_object('pct', d.pct, 'requerido', d.required, 'pagado', d.paid, 'paquete', d.by_package, 'aviso_horas', d.notice_hours)
+                                               FROM appointment_deposit(a.id) d) END AS anticipo
     FROM appointments a
     JOIN patients p ON p.id = a.patient_id
     JOIN users u ON u.id = a.professional_id
@@ -188,7 +190,7 @@ export class AppointmentsService {
   }
 
   /** Cambia el status de la cita dentro de una transacción ya abierta (lo reutilizan los recordatorios). */
-  async changeStatusTx(db: Db, actor: Actor, id: string, status: string, reason?: string) {
+  async changeStatusTx(db: Db, actor: Actor, id: string, status: string, reason?: string, opts: { keepDeposit?: boolean } = {}) {
     const { rows: [cur] } = await db.query(
       'SELECT professional_id, patient_id, status FROM appointments WHERE id = $1 FOR UPDATE', [id]);
     if (!cur) throw new NotFoundException('Cita no encontrada');
@@ -198,13 +200,19 @@ export class AppointmentsService {
       throw new ConflictException(`No se puede pasar de ${cur.status} a ${status}`);
     }
     if (status === 'CANCELO' && !reason) throw new BadRequestException('Indica el motivo de la cancelación');
+    // Solo Recepción o Dirección perdonan la retención del anticipo (la base la aplica al cancelar tarde).
+    const keep = status === 'CANCELO' && !!opts.keepDeposit;
+    if (keep && !hasPermission(actor.roles, 'agenda:manage_all')) throw new ForbiddenException('Solo Recepción o Dirección deciden sobre el anticipo');
+    if (keep) await db.query(`SELECT set_config('app.deposit_waive', 'on', true)`);
     await db.query(
       `UPDATE appointments SET status = $2::appointment_status,
           cancel_reason = CASE WHEN $2::appointment_status = 'CANCELO' THEN $3 ELSE cancel_reason END,
           updated_at = now() WHERE id = $1`, [id, status, reason ?? null]);
+    if (keep) await db.query(`SELECT set_config('app.deposit_waive', 'off', true)`);
     await db.query(
       `INSERT INTO appointment_status_history (clinic_id, appointment_id, from_status, to_status, reason, changed_by)
-       VALUES ($1,$2,$3,$4,$5,$6)`, [actor.clinicId, id, cur.status, status, reason ?? null, actor.userId]);
+       VALUES ($1,$2,$3,$4,$5,$6)`, [actor.clinicId, id, cur.status, status,
+        keep ? `${reason} · Urgencia o emergencia: el anticipo se abona a la siguiente cita`.slice(0, 500) : reason ?? null, actor.userId]);
     // Primera asistencia: el paciente pasa de "pendiente de primera vez" a "activo".
     if (status === 'ASISTIO') {
       const { rows: [p] } = await db.query(
@@ -219,9 +227,9 @@ export class AppointmentsService {
     }
   }
 
-  changeStatus(actor: Actor, id: string, status: string, reason: string | undefined, meta: RequestMeta) {
+  changeStatus(actor: Actor, id: string, status: string, reason: string | undefined, meta: RequestMeta, opts: { keepDeposit?: boolean } = {}) {
     return this.db.asActor(actor, meta, async (db) => {
-      await this.changeStatusTx(db, actor, id, status, reason);
+      await this.changeStatusTx(db, actor, id, status, reason, opts);
       return this.get(db, id);
     });
   }

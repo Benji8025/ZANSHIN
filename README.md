@@ -12,6 +12,9 @@ packages/permissions/  Matriz de permisos por rol (la usan la API y el frontend)
 db/migrations/         Migraciones SQL (esquema, RLS, auditoría)
 db/scripts/            migrate.mjs, seed.mjs
 db/tests/              Pruebas de seguridad a nivel base de datos (RLS)
+deploy/                Imágenes Docker, docker-compose de producción y Caddy (ver docs/despliegue.md)
+ops/backup/, ops/systemd/  Respaldos cifrados y prueba de restauración (ver docs/operacion.md)
+ops/security/check.sh  Revisión automática de cabeceras, cookies, rutas protegidas y límites (ver docs/seguridad.md)
 ```
 
 ## Arranque local
@@ -63,6 +66,7 @@ Las pruebas crean y borran bases de datos temporales.
 | GET/POST/PATCH | `/rooms`, `/service-types` · GET/PUT `/message-templates` | todos leen; Dirección edita |
 | GET/PUT | `/schedules`, `/schedules/:professionalId` · GET/POST/DELETE `/blocks` | Recepción y Dirección, o el propio profesional |
 | GET/POST/PATCH | `/appointments`, `/appointments/:id`, `/appointments/:id/status`, `/appointments/:id/history` | Recepción y Dirección todas; cada profesional las suyas |
+| POST | `/appointments/:id/status` con `keepDeposit: true` (cancelación tardía sin retener el anticipo) | Recepción y Dirección |
 | GET | `/availability?professionalId&date&serviceTypeId` | Recepción y Dirección, o el propio profesional |
 | GET | `/reminders/pending?date` · POST `/appointments/:id/reminders` · PATCH `/reminders/:id` | Recepción y Dirección |
 | GET/PUT | `/patients/:id/clinical` (ficha clínica, riesgo y diagnósticos; `version` evita que dos ediciones se pisen) | equipo tratante y Dirección; tras alta o baja, solo lectura |
@@ -91,3 +95,35 @@ Las pruebas crean y borran bases de datos temporales.
 | GET | `/patients/:id/consents` (firmados, pendientes y tutores que pueden firmar) · GET `/consents/:id/pdf` | Recepción, Dirección y el equipo tratante |
 | POST | `/patients/:id/consents/preview`, `/patients/:id/consents` (firma PNG en base64) | Recepción, Dirección y el equipo tratante actual |
 | POST | `/consents/:id/revoke` | Recepción y Dirección |
+| GET | `/patients/:id/account` (saldo, cargos con lo pagado, pagos, paquetes y asistencias sin cargo) | Recepción y Dirección |
+| POST | `/patients/:id/charges` (concepto libre o `appointmentId` de una asistencia sin precio) · `/charges/:id/discount` · `/charges/:id/cancel` | Recepción y Dirección |
+| POST | `/patients/:id/packages` · `/packages/:id/cancel` (solo sin sesiones usadas) | Recepción y Dirección |
+| POST | `/patients/:id/payments` (folio `REC-`; `appointmentId` para un anticipo) · `/payments/:id/void` · GET `/payments/:id/receipt.pdf` | Recepción y Dirección |
+| GET/POST | `/cash/current`, `/cash/open`, `/cash/close` (corte con conteo) · GET `/cash/sessions`, `/cash/sessions/:id` | Recepción y Dirección |
+| GET | `/billing/pending` (pacientes con adeudo y asistencias sin cargo) | Recepción y Dirección |
+| GET | `/billing/deposits-pending?days=7` (citas próximas con anticipo incompleto) | Recepción y Dirección |
+| GET/PUT | `/billing/settings` (cuota por inasistencia, % de anticipo, datos de pago y aviso mínimo para cancelar) | leen Recepción y Dirección; edita Dirección |
+| GET | `/appointments/:id/video` (sala y JWT de moderador; ventana de 30 min antes a 60 min después) | solo el profesional de la cita |
+| POST | `/appointments/:id/video/guest-link` (enlace personal del paciente; generar otro invalida el anterior) | Recepción, Dirección o el profesional de la cita |
+| GET | `/public/video/:code` (estado de la sala y JWT de invitado; 15 min antes a 30 min después) | público, con el enlace |
+| GET | `/reminders/settings` (recordatorios automáticos: activo, horas antes, modo y canales del servidor) | Recepción y Dirección |
+| PUT | `/reminders/settings` | Dirección |
+| POST | `/reminders/run` (una vuelta del envío automático en ese momento) | Dirección |
+| GET/POST | `/public/reminders/:token` (ver la cita y confirmar o cancelar desde el enlace del recordatorio) | público, con el enlace |
+| GET/POST | `/webhooks/whatsapp` (verificación de Meta, estados de entrega y botones; exige firma `X-Hub-Signature-256`) | Meta |
+| GET/PUT | `/invoicing/settings` (datos fiscales del emisor, series, clave SAT e IVA por omisión) | GET Recepción y Dirección; PUT Dirección |
+| GET | `/patients/:id/invoicing` (datos fiscales, facturas y pagos facturables del paciente) | Recepción y Dirección |
+| POST | `/patients/:id/tax-profiles`, `/tax-profiles/:id/archive` | Recepción y Dirección |
+| POST | `/payments/:id/invoice` (prepara la solicitud —modo portal— o timbra —modo PAC— la factura de un pago ya aplicado a cargos; PUE) | Recepción y Dirección |
+| GET | `/invoices?from&to` | Recepción y Dirección |
+| GET/POST | `/invoices/global?year&month` (vista previa con plazo del SAT, y solicitud o timbrado de la factura global del mes) | Recepción y Dirección |
+| GET | `/invoices/pending-work` (global pendiente y su plazo, solicitudes por emitir, globales por sustituir, sustituidas por cancelar) | Recepción y Dirección |
+| GET | `/invoices/:id` (todo lo que se captura en el portal del SAT) | Recepción y Dirección |
+| POST | `/invoices/:id/register` (sube el XML —y PDF opcional— que entregó el SAT; se compara con la solicitud), `/invoices/:id/discard` | Recepción y Dirección |
+| POST | `/invoices/:id/cancel` (motivo 02 o 03; en modo portal registra lo hecho en el SAT), `/invoices/:id/replace` (sustitución 04; también la global), `/invoices/:id/refresh`, `/invoices/:id/email` | Recepción y Dirección |
+| GET | `/invoices/:id/pdf`, `/invoices/:id/xml` | Recepción y Dirección |
+| GET | `/reports/dashboard?month=AAAA-MM` (tableros: cobrado, cartera, facturado, citas, inasistencia, por profesional; solo cifras agregadas) | Dirección |
+| GET/POST/DELETE | `/fees/rates` (porcentaje de honorarios por profesional, con fecha de inicio), PUT `/fees/settings` (¿cuentan las inasistencias?) | Dirección |
+| GET | `/fees/report?month=AAAA-MM[&userId]`, `/fees/report.csv` (honorarios del mes) | Dirección (todos) y cada profesional (solo lo suyo) |
+| GET/POST | `/arco` (solicitudes ARCO: abiertas o todas; registrar) · GET `/arco/:id` | Recepción y Dirección |
+| POST | `/arco/:id/respond`, `/arco/:id/execute` (bloqueo en cancelación, sin mensajes en oposición) · GET `/arco/:id/access-report.pdf` · GET `/arco/retention` (expedientes bloqueados y su plazo de conservación) | Dirección |
