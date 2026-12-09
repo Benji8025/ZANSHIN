@@ -83,6 +83,7 @@ ZAP *baseline* solo observa, no ataca. Un escaneo activo (`zap-full-scan.py`) se
 | S5 | Detrás de un proxy, el límite de intentos podría contar a todos como una sola IP, o aceptar una IP inventada | Medio | Caddy reenvía `/api` directo a la API y reemplaza `X-Forwarded-For`; la API solo es alcanzable desde la red interna. Comprobado con `check.sh` |
 | S6 | Los tokens de los enlaces públicos podrían quedar en las bitácoras del servidor web | Medio: con el token se confirma o cancela una cita o se entra a la sala | Filtro en Caddy que los reemplaza por `[oculto]`; también se eliminan cookies y se recorta la IP |
 | S7 | Las páginas de Next salían con `Cache-Control: s-maxage=31536000` y cabeceras `x-nextjs-*` | Bajo: son páginas genéricas sin datos, pero un proxy intermedio podía guardarlas; las cabeceras revelan la tecnología | Caddy pone `no-store` en las páginas y quita las cabeceras `x-nextjs-*`. Los estáticos con hash conservan su caché larga |
+| S8 | La cookie de sesión no llevaba el prefijo `__Host-` | Bajo: un subdominio comprometido podría fijar o pisar la cookie | Con HTTPS se llama `__Host-clinica_sid`: el navegador exige Secure, Path=/ y sin Domain. Prueba e2e y revisión en `check.sh`. Cambiar el nombre cerró las sesiones una vez, antes del lanzamiento |
 
 ## 5. Riesgos aceptados y recomendaciones
 
@@ -96,4 +97,3 @@ ZAP *baseline* solo observa, no ataca. Un escaneo activo (`zap-full-scan.py`) se
   4. La sesión y la MFA.
   5. La videollamada (Jitsi con JWT y sala de espera).
 - **Repetir esta revisión** (`check.sh`, `pnpm audit` y ZAP) en cada actualización mayor y al menos cada 6 meses.
-- **Cookie con prefijo `__Host-`**: mejora menor pendiente. Impide que un subdominio comprometido fije la cookie. Requiere renombrarla, lo que cierra todas las sesiones una vez.

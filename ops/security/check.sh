@@ -51,6 +51,7 @@ if [[ -n "${CHECK_EMAIL:-}" && -n "${CHECK_PASSWORD:-}" ]]; then
   ck="$(curl -s -D - -o /dev/null ${CURL_OPTS:-} -X POST -H 'Content-Type: application/json' \
         -d "$(printf '{"email":"%s","password":"%s"}' "$CHECK_EMAIL" "$CHECK_PASSWORD")" "$BASE/api/auth/login" | tr -d '\r' | grep -i '^set-cookie:')"
   for f in HttpOnly Secure 'SameSite=Strict'; do grep -qi "$f" <<<"$ck" && ok "cookie con $f" || bad "cookie sin $f"; done
+  grep -q '__Host-clinica_sid=' <<<"$ck" && ok "cookie con prefijo __Host-" || bad "cookie sin prefijo __Host-"
 fi
 
 if [[ -z "${SKIP_RATE:-}" ]]; then
