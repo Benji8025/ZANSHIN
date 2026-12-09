@@ -126,4 +126,4 @@ Las pruebas crean y borran bases de datos temporales.
 | GET/POST/DELETE | `/fees/rates` (porcentaje de honorarios por profesional, con fecha de inicio), PUT `/fees/settings` (¿cuentan las inasistencias?) | Dirección |
 | GET | `/fees/report?month=AAAA-MM[&userId]`, `/fees/report.csv` (honorarios del mes) | Dirección (todos) y cada profesional (solo lo suyo) |
 | GET/POST | `/arco` (solicitudes ARCO: abiertas o todas; registrar) · GET `/arco/:id` | Recepción y Dirección |
-| POST | `/arco/:id/respond`, `/arco/:id/execute` (bloqueo en cancelación, sin mensajes en oposición) · GET `/arco/:id/access-report.pdf` | Dirección |
+| POST | `/arco/:id/respond`, `/arco/:id/execute` (bloqueo en cancelación, sin mensajes en oposición) · GET `/arco/:id/access-report.pdf` · GET `/arco/retention` (expedientes bloqueados y su plazo de conservación) | Dirección |

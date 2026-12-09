@@ -130,4 +130,21 @@ describe('efectos', () => {
     const list = (await rec.req('GET', '/arco?status=todas')).body;
     expect(list.find((x: any) => x.id === r.body.id)).toMatchObject({ paciente: 'Expediente bloqueado', status: 'ATENDIDA' });
   });
+
+  it('plazo de conservación: solo Dirección ve la lista y se marca lo vencido', async () => {
+    expect((await rec.req('GET', '/arco/retention')).status).toBe(403);
+    expect((await ana.req('GET', '/arco/retention')).status).toBe(403);
+    const list = (await t.director.req('GET', '/arco/retention')).body;
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ id: id.cami, paciente: 'Camila Ruiz', vencido: false });
+    expect(list[0].folio).toMatch(/^ARCO-/);
+    expect(list[0].diasRestantes).toBeGreaterThan(365 * 4);
+    // Al llegar la fecha queda marcado como vencido (la supresión espera el procedimiento legal).
+    await owner((c) => c.query(`SET session_replication_role = replica;
+      UPDATE patients SET retain_until = current_date - 1 WHERE id = '${id.cami}';
+      SET session_replication_role = DEFAULT`));
+    const [v] = (await t.director.req('GET', '/arco/retention')).body;
+    expect(v).toMatchObject({ vencido: true });
+    expect(v.diasRestantes).toBeLessThanOrEqual(0);
+  });
 });

@@ -21,6 +21,11 @@ export class ArcoController {
   @Get()
   list(@CurrentActor() a: Actor, @Meta() m: RequestMeta, @Query(new ZodPipe(listArcoSchema)) q: In<typeof listArcoSchema>) { return this.arco.list(a, q, m); }
 
+  /** Expedientes bloqueados y su plazo de conservación (solo Dirección). */
+  @Get('retention')
+  @RequirePermissions('arco:resolve')
+  retention(@CurrentActor() a: Actor, @Meta() m: RequestMeta) { return this.arco.retention(a, m); }
+
   @Get(':id')
   get(@CurrentActor() a: Actor, @Meta() m: RequestMeta, @Param('id', uuid) id: string) { return this.arco.get(a, id, m); }
 

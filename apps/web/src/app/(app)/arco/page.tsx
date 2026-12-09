@@ -83,6 +83,7 @@ export default function ArcoPage() {
           </Table>
         )}
       </Card>
+      {resolve && <Retention />}
       <Card title={<span className="flex flex-wrap items-center gap-2">Plazos y reglas
         <ReviewMark who="el asesor legal" note="Confirmar los plazos y el procedimiento con la LFPDPPP vigente (2025), el aviso de privacidad de la clínica y la autoridad competente." /></span>}>
         <ul className="list-disc space-y-1 pl-5 text-sm text-slate-700">
@@ -95,6 +96,44 @@ export default function ArcoPage() {
       {creating && <NewModal onClose={() => setCreating(false)} onDone={(id) => { q.refetch(); setOpen(id); }} />}
       {open && <DetailModal id={open} resolve={resolve} onClose={() => setOpen(null)} onChanged={() => q.refetch()} />}
     </div>
+  );
+}
+
+type Retained = { id: string; paciente: string; blocked_at: string; retain_until: string | null; bloqueo: string | null;
+  folio: string | null; vencido: boolean; diasRestantes: number | null };
+
+/** «4.8 años» si faltan más de dos años; si no, meses (mínimo 1). */
+const remaining = (days: number) => days > 730
+  ? `${(days / 365.25).toFixed(1).replace(/\.0$/, '')} años`
+  : `${Math.max(1, Math.ceil(days / 30.44))} ${Math.ceil(days / 30.44) > 1 ? 'meses' : 'mes'}`;
+
+/** Expedientes bloqueados por cancelación y su fecha de conservación (NOM-004). Solo Dirección. */
+function Retention() {
+  const q = useQuery<Retained[]>({ queryKey: ['arco-retention'], queryFn: () => api('/arco/retention') });
+  const due = (q.data ?? []).filter((r) => r.vencido).length;
+  if (!q.isLoading && !q.data?.length) return null;
+  return (
+    <Card title={<span className="flex flex-wrap items-center gap-2">Expedientes bloqueados y su conservación
+      <ReviewMark who="el asesor legal" note="Definir el procedimiento para suprimir un expediente bloqueado cuando vence su plazo de conservación (pendientes.md L3)." /></span>}>
+      {q.isLoading ? <Spinner /> : (
+        <div className="space-y-3">
+          {due > 0 && <Alert tone="amber">{due === 1 ? 'Un expediente ya cumplió' : `${due} expedientes ya cumplieron`} su plazo de conservación.
+            La supresión todavía no se hace desde el sistema: espera el procedimiento del asesor legal.</Alert>}
+          <Table head={['Paciente', 'Bloqueado', 'Conservar hasta', 'Estado']}>
+            {q.data!.map((r) => (
+              <tr key={r.id} className="hover:bg-slate-50">
+                <td className="px-3 py-2"><Link className="text-teal-800 underline-offset-2 hover:underline" href={`/pacientes/${r.id}`}>{r.paciente}</Link>
+                  {r.folio && <p className="font-mono text-xs text-slate-500">{r.folio}</p>}</td>
+                <td className="whitespace-nowrap px-3 py-2">{fmtDateTime(r.blocked_at)}{r.bloqueo && <p className="text-xs text-slate-500">{r.bloqueo}</p>}</td>
+                <td className="whitespace-nowrap px-3 py-2">{r.retain_until ? fmtDay(r.retain_until) : '—'}</td>
+                <td className="px-3 py-2">{r.vencido ? <Badge tone="amber">Plazo cumplido</Badge>
+                  : r.diasRestantes !== null ? <span className="text-slate-600">Faltan {remaining(r.diasRestantes)}</span> : '—'}</td>
+              </tr>
+            ))}
+          </Table>
+        </div>
+      )}
+    </Card>
   );
 }
 

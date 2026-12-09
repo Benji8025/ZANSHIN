@@ -56,6 +56,27 @@ export class ArcoService {
     });
   }
 
+  /**
+   * Expedientes bloqueados por cancelación ARCO y su fecha de conservación (NOM-004).
+   * Solo avisa: la supresión al vencer espera el procedimiento del asesor legal (pendientes.md L3).
+   */
+  retention(a: Actor, m: RequestMeta) {
+    return this.db.asActor(a, m, async (db) => {
+      const today = await this.today(db);
+      const { rows } = await db.query<Record<string, any>>(`
+        SELECT p.id, trim(concat_ws(' ', p.first_name, p.last_name, p.second_last_name)) AS paciente,
+               p.blocked_at, p.retain_until::text, bu.full_name AS bloqueo,
+               (SELECT r.folio FROM arco_requests r WHERE r.patient_id = p.id AND r.right_kind = 'CANCELACION'
+                 ORDER BY r.executed_at DESC NULLS LAST LIMIT 1) AS folio
+          FROM patients p LEFT JOIN users bu ON bu.id = p.blocked_by
+         WHERE p.clinic_id = app_clinic_id() AND p.blocked_at IS NOT NULL
+         ORDER BY p.retain_until NULLS LAST, p.blocked_at`);
+      return rows.map((r) => ({ ...r,
+        vencido: !!r.retain_until && r.retain_until <= today,
+        diasRestantes: r.retain_until ? Math.round((Date.parse(r.retain_until) - Date.parse(today)) / 86_400_000) : null }));
+    });
+  }
+
   private async load(db: Db, id: string) {
     const { rows: [r] } = await db.query<Record<string, any>>(`${LIST} WHERE r.id = $1`, [id]);
     if (!r) throw new NotFoundException('Solicitud no encontrada');

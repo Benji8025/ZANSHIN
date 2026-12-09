@@ -21,7 +21,7 @@ quita su marca y bórralo de esta lista.
 |---|------|---------------------|------------------------|
 | L1 | **Plazos ARCO** | Confirmar contra la LFPDPPP vigente (2025) los 20 días hábiles para responder y 15 para hacer efectiva, y qué días son inhábiles. | 20 y 15 días hábiles, sin fines de semana ni descansos del art. 74 LFT |
 | L2 | **Aviso de privacidad** | Texto definitivo (finalidades, transferencias a SAT, mensajería y videollamada, medio para ejercer ARCO). | Plantilla de consentimiento «Aviso de privacidad» editable en Configuración |
-| L3 | **Supresión tras el bloqueo** | Procedimiento para suprimir un expediente bloqueado cuando pasa su fecha de conservación (NOM-004, 5 años). | Se registra la fecha (`retain_until`); la supresión aún no está automatizada |
+| L3 | **Supresión tras el bloqueo** | Procedimiento para suprimir un expediente bloqueado cuando pasa su fecha de conservación (NOM-004, 5 años). | Se registra la fecha (`retain_until`). Dirección ve la lista y un aviso al cumplirse el plazo (Derechos ARCO → «Expedientes bloqueados y su conservación»); la supresión aún no está automatizada |
 | L4 | **Acceso a información clínica** | Cómo se entrega: resumen clínico (NOM-004) o copia de partes del expediente. | El informe de acceso cubre datos personales y remite a un resumen clínico del profesional |
 
 ## Con Dirección (no fiscales)
