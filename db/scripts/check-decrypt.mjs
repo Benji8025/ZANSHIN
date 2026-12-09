@@ -31,8 +31,14 @@ try {
     if (createHash('sha256').update(plain).digest('hex') !== f.sha256) throw new Error('el archivo descifrado no coincide con su sha256');
     checked++;
   }
-  if (!checked) throw new Error('no hay datos cifrados con qué comprobar la llave');
-  console.log(`    (${checked} dato(s) cifrado(s) comprobado(s))`);
+  if (!checked) {
+    // Sistema recién instalado: nadie ha configurado su MFA ni hay CURP ni archivos. No es una falla,
+    // pero tampoco una comprobación: se avisa con un código aparte (3) para no dar falsa confianza.
+    console.log('    aún no hay datos cifrados con qué comprobar la llave (sistema recién instalado)');
+    process.exitCode = 3;
+  } else {
+    console.log(`    (${checked} dato(s) cifrado(s) comprobado(s))`);
+  }
 } catch (e) {
   console.error(`    ${e.message}`);
   process.exit(1);

@@ -52,7 +52,12 @@ broken=$(q "SELECT count(*) FROM clinics c WHERE audit.verify_chain(c.id) IS NOT
 [[ "$broken" == "0" ]] && ok "bitácora encadenada íntegra" || bad "bitácora alterada en $broken clínica(s)"
 
 if [[ -n "${MASTER_KEY_V1:-}" ]]; then
-  if DATABASE_URL="$target" node "$REPO/db/scripts/check-decrypt.mjs"; then ok "la llave maestra descifra los datos"; else bad "la llave maestra NO descifra los datos"; fi
+  rc=0; DATABASE_URL="$target" node "$REPO/db/scripts/check-decrypt.mjs" || rc=$?
+  case "$rc" in
+    0) ok "la llave maestra descifra los datos" ;;
+    3) echo "  · la llave maestra se comprobará cuando haya datos cifrados" ;;
+    *) bad "la llave maestra NO descifra los datos" ;;
+  esac
 else
   echo "  · sin MASTER_KEY_V1: no se comprobó el descifrado"
 fi

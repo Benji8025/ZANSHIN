@@ -14,6 +14,7 @@ db/scripts/            migrate.mjs, seed.mjs
 db/tests/              Pruebas de seguridad a nivel base de datos (RLS)
 deploy/                Imágenes Docker, docker-compose de producción y Caddy (ver docs/despliegue.md)
 ops/backup/, ops/systemd/  Respaldos cifrados y prueba de restauración (ver docs/operacion.md)
+deploy/servidor/        instalar.sh: instala el sistema en un servidor Ubuntu con un solo comando (ver docs/despliegue.md §4)
 deploy/mac/             probar-en-mac.sh: probar el sistema en una Mac con un solo comando (solo requiere Docker Desktop)
 ops/security/check.sh  Revisión automática de cabeceras, cookies, rutas protegidas y límites (ver docs/seguridad.md)
 ```

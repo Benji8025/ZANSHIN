@@ -107,6 +107,14 @@ En la VM de Jitsi usa `jitsi` en lugar de `sistema`. Antes de cerrar la sesión,
 
 ## 4. Instalar el sistema (VM 1)
 
+**Forma rápida (recomendada):** con el dominio ya apuntando a la IP del servidor, un solo comando hace todo este apartado y el §3: endurece el servidor, instala, crea la clínica y el usuario de Dirección, programa los respaldos (y corre el primero con su prueba de restauración) y muestra la **hoja para la caja fuerte** con la llave maestra y la llave de respaldos de Dirección, que no se guarda en el servidor.
+
+```bash
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/Benji8025/ZANSHIN/main/deploy/servidor/instalar.sh)"
+```
+
+Correrlo otra vez actualiza a la última versión sin tocar datos ni llaves. Lo que sigue es el mismo proceso a mano.
+
 1. Código en `/opt/clinica` (propietario root):
    ```bash
    sudo git clone <url-del-repositorio> /opt/clinica

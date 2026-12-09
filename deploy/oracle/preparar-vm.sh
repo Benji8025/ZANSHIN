@@ -114,7 +114,7 @@ if [[ "$ROL" == sistema ]]; then
   fi
   id clinica-backup >/dev/null 2>&1 || useradd --system --shell /usr/sbin/nologin --home-dir /var/backups/clinica clinica-backup
   install -d -m 700 -o clinica-backup -g clinica-backup /var/backups/clinica
-  install -d -m 750 /etc/clinica
+  install -d -m 750 -o root -g clinica-backup /etc/clinica
   # Memoria de intercambio: la compilación de Next en ARM la agradece.
   if [[ -z "$(swapon --show --noheadings)" ]]; then
     fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile

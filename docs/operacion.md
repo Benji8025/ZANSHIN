@@ -17,6 +17,9 @@ Todo lo de la clínica vive en PostgreSQL: expedientes, notas cifradas, archivos
 
 ### Qué verifica la prueba de restauración
 
+En un sistema recién instalado todavía no hay datos cifrados (nadie ha configurado su MFA ni capturado una CURP): la prueba lo indica como aviso y no como falla, y comprueba la llave maestra en cuanto existan.
+
+
 1. El archivo no cambió (sha256 del manifiesto) y se descifra con la llave del servidor.
 2. `pg_restore` termina sin errores en una base temporal.
 3. Tiene la última migración y al menos los registros que reportó al crearse (pacientes, citas, bitácora, archivos).
@@ -31,7 +34,7 @@ Se probó en desarrollo con éxito. También se comprobó que falla, como debe, 
 
 | Llave | Para qué | Dónde vive |
 |-------|----------|-----------|
-| `MASTER_KEY_V1` | Cifra los datos sensibles dentro de la base | En el servidor (`/etc/clinica/api.env`) **y** una copia impresa o en USB en la caja fuerte de Dirección |
+| `MASTER_KEY_V1` | Cifra los datos sensibles dentro de la base | En el servidor (`deploy/.env.prod`, permisos 600) **y** una copia impresa o en USB en la caja fuerte de Dirección |
 | Llave age **del servidor** | Que la prueba semanal pueda descifrar | Solo en el servidor (`/etc/clinica/backup-servidor.key`, root, 600) |
 | Llave age **de Dirección** | Recuperar todo si se pierde el servidor | **Nunca** en el servidor: papel o USB en caja fuerte, y una segunda copia en otro lugar |
 
